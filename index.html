@@ -99,7 +99,7 @@
     .group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
     .thread-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .requests-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .request-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .request-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
     .request-row:last-child { border-bottom: 0; }
 
     .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
@@ -183,6 +183,7 @@
               </div>
             </div>
             <div id="joinRequestsBox" class="requests-box" style="display:none"></div>
+            <div id="groupMembersBox" class="requests-box" style="display:none"></div>
             <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
             <div id="chatAttachPreview" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
             <form id="chatForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -258,7 +259,7 @@
     <form id="groupForm" style="display:flex;flex-direction:column;gap:10px">
       <input id="groupNameInput" placeholder="Group name (e.g. Robotics Team)" required />
       <select id="groupPrivacySelect">
-        <option value="private">Private (Join request + Owner approval)</option>
+        <option value="private">Private (Join request + Admin approval)</option>
         <option value="public">Public (Anyone can join)</option>
       </select>
       <input id="groupInitialMembers" placeholder="Initial members (optional, comma-separated)" />
@@ -343,6 +344,7 @@ let hideDemo = localStorage.getItem("eloxa_hide_demo") === "1";
 let cloudConnected = false;
 let editingPostId = null;
 let groupSearchQuery = "";
+let groupRealtimeChannel = null;
 
 let bookmarks = JSON.parse(localStorage.getItem("eloxa_bm") || "[]");
 let likes = JSON.parse(localStorage.getItem("eloxa_likes") || "[]");
@@ -381,9 +383,13 @@ function canControlDemo() {
   const email = normalizeKey(currentUser?.email || "");
   return ADMIN_EMAILS.map(normalizeKey).includes(email);
 }
+function getGroupAdmins(t) {
+  const list = Array.isArray(t?.admins) ? t.admins : [];
+  return Array.from(new Set([normalizeKey(t?.ownerKey), ...list.map(normalizeKey)].filter(Boolean)));
+}
 function isGroupAdmin(t) {
   if (!t || t.type !== "GROUP") return false;
-  return normalizeKey(t.ownerKey) === currentActorKey();
+  return getGroupAdmins(t).includes(currentActorKey());
 }
 
 function pushNotification(text) {
@@ -746,6 +752,98 @@ document.getElementById("shareProfileBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
 };
 
+function mapCloudGroupToThread(row) {
+  const old = dmThreads[row.id] || {};
+  const ownerKey = normalizeKey(row.owner_key || "owner");
+  const admins = Array.from(new Set([ownerKey, ...(Array.isArray(row.admins) ? row.admins : []).map(normalizeKey)].filter(Boolean)));
+  const members = Array.from(new Set([ownerKey, ...admins, ...(Array.isArray(row.members) ? row.members : []).map(normalizeKey)].filter(Boolean)));
+  const privacy = row.privacy === "private" ? "private" : "public";
+  return {
+    title: row.title, type: "GROUP", privacy, ownerKey, admins, members,
+    joinRequests: Array.isArray(row.join_requests) ? row.join_requests.map(normalizeKey) : [],
+    subtitle: privacy === "private" ? "Private • Request & approve" : "Public • Open join",
+    messages: old.messages || []
+  };
+}
+
+async function upsertCloudGroup(id, t) {
+  const admins = getGroupAdmins(t);
+  const members = Array.from(new Set([...admins, ...(t.members || []).map(normalizeKey)]));
+  try {
+    await sb.from("groups").upsert({
+      id, title: t.title, privacy: t.privacy === "private" ? "private" : "public",
+      owner_key: normalizeKey(t.ownerKey || admins[0] || currentActorKey()),
+      admins, members, join_requests: Array.from(new Set((t.joinRequests || []).map(normalizeKey)))
+    }, { onConflict: "id" });
+  } catch {}
+}
+
+async function deleteCloudGroup(id) {
+  try { await sb.from("groups").delete().eq("id", id); } catch {}
+}
+
+async function insertCloudMessage(groupId, msg) {
+  try {
+    await sb.from("group_messages").insert({
+      group_id: groupId, sender: msg.sender, sender_key: currentActorKey(),
+      text: msg.text || "", attachment: msg.attachment || null, voice: msg.voice || null
+    });
+  } catch {}
+}
+
+async function loadCloudGroupsAndMessages() {
+  try {
+    const { data: gRows, error } = await sb.from("groups").select("*").order("created_at", { ascending: true });
+    if (error || !Array.isArray(gRows)) return;
+
+    const cloudIds = new Set(gRows.map(r => r.id));
+    for (const [k, t] of Object.entries(dmThreads)) {
+      if (t?.type === "GROUP" && !cloudIds.has(k)) await upsertCloudGroup(k, t);
+    }
+
+    const { data: freshGroups } = await sb.from("groups").select("*").order("created_at", { ascending: true });
+    (freshGroups || gRows).forEach(row => { dmThreads[row.id] = mapCloudGroupToThread(row); });
+
+    const groupIds = Object.entries(dmThreads).filter(([, t]) => t.type === "GROUP").map(([k]) => k);
+    if (groupIds.length) {
+      const { data: mRows } = await sb.from("group_messages").select("*").in("group_id", groupIds).order("created_at", { ascending: true });
+      if (Array.isArray(mRows)) {
+        const grouped = {};
+        mRows.forEach(m => {
+          grouped[m.group_id] = grouped[m.group_id] || [];
+          grouped[m.group_id].push({
+            sender: m.sender, text: m.text || "", attachment: m.attachment || null, voice: m.voice || null,
+            me: normalizeKey(m.sender_key) === currentActorKey()
+          });
+        });
+        Object.keys(grouped).forEach(gid => { if (dmThreads[gid]) dmThreads[gid].messages = grouped[gid]; });
+      }
+    }
+
+    localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+    renderDmList(); renderChat();
+  } catch {}
+}
+
+function subscribeGroupsRealtime() {
+  if (groupRealtimeChannel) { try { sb.removeChannel(groupRealtimeChannel); } catch {} }
+  groupRealtimeChannel = sb
+    .channel("eloxa-groups-sync")
+    .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, async (payload) => {
+      if (payload.eventType === "DELETE" && payload.old?.id) {
+        delete dmThreads[payload.old.id];
+        if (activeThread === payload.old.id) activeThread = "ai";
+        localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+        renderDmList(); renderChat(); return;
+      }
+      await loadCloudGroupsAndMessages();
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "group_messages" }, async () => {
+      await loadCloudGroupsAndMessages();
+    })
+    .subscribe();
+}
+
 document.getElementById("groupSearchInput").oninput = (e) => {
   groupSearchQuery = normalizeKey(e.target.value);
   renderDmList();
@@ -788,69 +886,95 @@ function renderDmList() {
     : `<div style="font-size:12px;color:var(--muted)">No matching chats or private groups.</div>`;
 }
 
-window.joinPublicGroup = (key) => {
+window.joinPublicGroup = async (key) => {
   const t = dmThreads[key]; if (!t) return;
   const actor = currentActorKey();
   t.members = [...new Set([...(t.members || []), actor])];
   activeThread = key;
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(key, t);
   pushNotification(`Joined public group "${t.title}".`);
   renderDmList(); renderChat();
 };
 
-document.getElementById("requestJoinBtn").onclick = () => {
+document.getElementById("requestJoinBtn").onclick = async () => {
   const t = dmThreads[activeThread];
   const actor = currentActorKey();
   if (!t || t.type !== "GROUP" || t.privacy !== "private" || isMemberOfThread(t)) return;
   t.joinRequests = [...new Set([...(t.joinRequests || []), actor])];
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
   pushNotification(`Sent join request to private group "${t.title}".`);
   renderDmList(); renderChat();
 };
 
-window.approveJoinRequest = (userKey) => {
+window.approveJoinRequest = async (userKey) => {
   const t = dmThreads[activeThread];
   if (!isGroupAdmin(t)) return;
   const norm = normalizeKey(userKey);
   t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
   t.members = [...new Set([...(t.members || []), norm])];
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
   pushNotification(`Approved @${norm} to join "${t.title}".`);
   renderDmList(); renderChat();
 };
 
-window.rejectJoinRequest = (userKey) => {
+window.rejectJoinRequest = async (userKey) => {
   const t = dmThreads[activeThread];
   if (!isGroupAdmin(t)) return;
   const norm = normalizeKey(userKey);
   t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
   pushNotification(`Rejected @${norm}'s join request for "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
+window.promoteGroupMemberToAdmin = async (memberKey) => {
+  const t = dmThreads[activeThread];
+  if (!isGroupAdmin(t)) return;
+  const norm = normalizeKey(memberKey);
+  t.admins = Array.from(new Set([...getGroupAdmins(t), norm]));
+  t.members = Array.from(new Set([...(t.members || []), norm]));
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
+  pushNotification(`@${norm} is now an admin in "${t.title}".`);
   renderDmList(); renderChat();
 };
 
 window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(); };
 
-document.getElementById("deleteGroupBtn").onclick = () => {
+document.getElementById("deleteGroupBtn").onclick = async () => {
   const t = dmThreads[activeThread];
   if (!isGroupAdmin(t)) return;
   if (!confirm(`Delete group "${t.title}"?`)) return;
-  const title = t.title;
-  delete dmThreads[activeThread];
+  const id = activeThread, title = t.title;
+  delete dmThreads[id];
   activeThread = "ai";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await deleteCloudGroup(id);
   pushNotification(`Deleted group "${title}".`);
   renderDmList(); renderChat();
 };
 
-document.getElementById("leaveGroupBtn").onclick = () => {
+document.getElementById("leaveGroupBtn").onclick = async () => {
   const t = dmThreads[activeThread];
   const actor = currentActorKey();
-  if (!t || t.type !== "GROUP" || isGroupAdmin(t)) return;
+  if (!t || t.type !== "GROUP") return;
+  const admins = getGroupAdmins(t);
+  const remainingAdmins = admins.filter(a => a !== actor);
+  if (admins.includes(actor) && remainingAdmins.length === 0) {
+    alert("Assign another admin before leaving so the group stays active.");
+    return;
+  }
   if (!confirm(`Leave group "${t.title}"?`)) return;
+  t.admins = remainingAdmins;
   t.members = (t.members || []).filter(m => m !== actor);
-  if (t.privacy === "private") activeThread = "ai";
+  if (normalizeKey(t.ownerKey) === actor) t.ownerKey = remainingAdmins[0];
+  if (t.privacy === "private" && !remainingAdmins.includes(actor)) activeThread = "ai";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
   pushNotification(`Left group "${t.title}".`);
   renderDmList(); renderChat();
 };
@@ -879,7 +1003,7 @@ const groupModal = document.getElementById("groupModal");
 document.getElementById("openGroupModalBtn").onclick = () => groupModal.classList.add("open");
 document.getElementById("closeGroupModal").onclick = () => groupModal.classList.remove("open");
 
-document.getElementById("groupForm").onsubmit = (e) => {
+document.getElementById("groupForm").onsubmit = async (e) => {
   e.preventDefault();
   const title = groupNameInput.value.trim(); if (!title) return;
   const privacy = groupPrivacySelect.value;
@@ -888,24 +1012,26 @@ document.getElementById("groupForm").onsubmit = (e) => {
   const members = Array.from(new Set([ownerKey, ...initialMembers]));
   const key = "grp_" + Date.now();
   dmThreads[key] = {
-    title, type: "GROUP", privacy, ownerKey, members, joinRequests: [],
+    title, type: "GROUP", privacy, ownerKey, admins: [ownerKey], members, joinRequests: [],
     subtitle: privacy === "private" ? "Private • Request & approve" : "Public • Open join",
     messages: [{ sender: "System", text: `${privacy === "private" ? "Private" : "Public"} group "${title}" created.`, me: false }]
   };
   activeThread = key;
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(key, dmThreads[key]);
   pushNotification(`Created ${privacy} group "${title}".`);
   e.target.reset(); groupModal.classList.remove("open"); renderDmList(); renderChat();
 };
 
-document.getElementById("addMemberBtn").onclick = () => {
+document.getElementById("addMemberBtn").onclick = async () => {
   const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t) || t.privacy !== "private") return;
+  if (!isGroupAdmin(t)) return;
   const member = normalizeKey(addMemberInput.value); if (!member) return;
   t.members = [...new Set([...(t.members || []), member])];
   t.joinRequests = (t.joinRequests || []).filter(u => u !== member);
   addMemberInput.value = "";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
   pushNotification(`Added @${member} to "${t.title}".`);
   renderChat();
 };
@@ -954,13 +1080,15 @@ function renderChat() {
   const isGroupOwner = isGroupAdmin(t);
   const isMember = isMemberOfThread(t);
   const pendingReq = (t.joinRequests || []).includes(actor);
+  const admins = getGroupAdmins(t);
+  const members = Array.from(new Set([...admins, ...(t.members || []).map(normalizeKey)]));
 
-  document.getElementById("adminAddMemberBox").style.display = (isGroup && t.privacy === "private" && isGroupOwner) ? "flex" : "none";
+  document.getElementById("adminAddMemberBox").style.display = (isGroup && isGroupOwner) ? "flex" : "none";
   document.getElementById("requestJoinBtn").style.display = (isGroup && t.privacy === "private" && !isMember) ? "inline-flex" : "none";
   document.getElementById("requestJoinBtn").disabled = pendingReq;
   document.getElementById("requestJoinBtn").textContent = pendingReq ? "Request Sent" : "Request to Join";
   document.getElementById("deleteGroupBtn").style.display = isGroupOwner ? "inline-flex" : "none";
-  document.getElementById("leaveGroupBtn").style.display = (isGroup && !isGroupOwner && isMember) ? "inline-flex" : "none";
+  document.getElementById("leaveGroupBtn").style.display = (isGroup && isMember) ? "inline-flex" : "none";
   document.getElementById("deleteDmBtn").style.display = (t.type === "DM") ? "inline-flex" : "none";
 
   const reqBox = document.getElementById("joinRequestsBox");
@@ -982,15 +1110,33 @@ function renderChat() {
     reqBox.innerHTML = "";
   }
 
+  const membersBox = document.getElementById("groupMembersBox");
+  if (isGroup && isMember) {
+    membersBox.style.display = "block";
+    membersBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Members (${members.length})</div>` +
+      members.map(m => {
+        const isAdm = admins.includes(m);
+        return `
+          <div class="request-row">
+            <span>@${escapeHtml(m)} ${isAdm ? '<span class="badge">Admin</span>' : ''}</span>
+            ${(isGroupOwner && !isAdm) ? `<button class="btn" type="button" onclick="promoteGroupMemberToAdmin('${escapeHtml(m)}')">Make Admin</button>` : ""}
+          </div>
+        `;
+      }).join("");
+  } else {
+    membersBox.style.display = "none";
+    membersBox.innerHTML = "";
+  }
+
   document.getElementById("chatHeader").textContent = `${t.title} (${isGroup ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
   document.getElementById("groupMembersInfo").textContent = isGroup
-    ? `Owner: @${t.ownerKey || "owner"} • Members: ${(t.members || []).length}`
+    ? `Admins: ${admins.map(a => "@" + a).join(", ")} • Members: ${members.length}`
     : (t.subtitle || "");
 
   document.getElementById("chatForm").style.display = isMember ? "flex" : "none";
   document.getElementById("chatMessages").innerHTML = !isMember
     ? `<div class="card" style="text-align:center">${t.privacy === "private"
-        ? (pendingReq ? "Your join request is waiting for the group owner's approval." : "This group is private. Click <strong>Request to Join</strong> to ask the owner.")
+        ? (pendingReq ? "Your join request is waiting for the group admin's approval." : "This group is private. Click <strong>Request to Join</strong> to ask the admin.")
         : "Click <strong>Join</strong> on this public group to participate."}</div>`
     : t.messages.map(m => `
         <div class="msg ${m.me?'me':''}">
@@ -1003,23 +1149,30 @@ function renderChat() {
       `).join("");
 }
 
-document.getElementById("chatForm").onsubmit = (e) => {
+document.getElementById("chatForm").onsubmit = async (e) => {
   e.preventDefault();
   const t = dmThreads[activeThread];
   if (!isMemberOfThread(t)) return;
   const txt = chatInput.value.trim();
   if (!txt && !pendingChatAttachment && !pendingVoiceNote) return;
   const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  t.messages.push({ sender: meName, text: txt, attachment: pendingChatAttachment, voice: pendingVoiceNote, me: true });
+  const msgObj = { sender: meName, text: txt, attachment: pendingChatAttachment, voice: pendingVoiceNote, me: true };
+  t.messages.push(msgObj);
   if (activeThread === "ai") dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Check common GND, 3.3V stability, and serial baud rate.", me: false });
   pushNotification(`Message sent in ${t.title}.`);
-  clearPendingMedia(); localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads)); chatInput.value = ""; renderChat();
+  clearPendingMedia();
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  if (t.type === "GROUP") await insertCloudMessage(activeThread, msgObj);
+  chatInput.value = "";
+  renderChat();
 };
 
 (async () => {
   currentUser = JSON.parse(localStorage.getItem("eloxa_local_user") || "null");
   syncAuthUI(); renderTags(); renderDmList(); renderChat(); renderNotifications();
   await loadPosts();
+  await loadCloudGroupsAndMessages();
+  subscribeGroupsRealtime();
   if (new URLSearchParams(location.search).get("u")) switchView("profile");
 })();
 </script>
