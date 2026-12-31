@@ -9,7 +9,7 @@
     :root {
       --bg: #070b14; --panel: #0d1424; --panel-2: #141f36;
       --border: #1e2d4a; --text: #eef4ff; --muted: #8fa3c7;
-      --accent: #22c55e; --accent-2: #3b82f6;
+      --accent: #22c55e; --accent-2: #3b82f6; --danger: #ef4444;
     }
     [data-theme="light"] {
       --bg: #f1f5f9; --panel: #ffffff; --panel-2: #f8fafc;
@@ -41,6 +41,7 @@
       padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px;
     }
     .btn-primary { background: var(--accent); color: #04130a; border-color: transparent; }
+    .btn-danger { background: rgba(239,68,68,.14); color: #fca5a5; border-color: rgba(239,68,68,.4); }
     .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
     .topbar {
       position: sticky; top: 0; z-index: 10; background: var(--panel);
@@ -66,7 +67,7 @@
 
     .profile-top { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
     .avatar-wrap { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
-    .avatar-lg { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--panel-2); display: grid; place-items: center; font-size: 32px; font-weight: 800; }
+    .avatar-lg { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--panel-2); display: grid; place-items: center; font-size: 32px; font-weight: 800; overflow: hidden; }
     .avatar-plus {
       position: absolute; bottom: 0; inset-inline-end: 0; width: 28px; height: 28px;
       border-radius: 50%; border: 2px solid var(--panel); background: var(--text); color: var(--bg);
@@ -90,6 +91,8 @@
     .chat-item.active { border-color: var(--accent); }
     .msg { padding: 10px 12px; border-radius: 12px; max-width: 78%; margin-bottom: 8px; background: var(--panel-2); border: 1px solid var(--border); }
     .msg.me { margin-inline-start: auto; background: #1d4ed8; color: #fff; border-color: transparent; }
+    .msg-img { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; object-fit: cover; }
+    .msg-file { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.22); color: inherit; text-decoration: none; font-size: 12.5px; }
 
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
     .modal-backdrop.open { display: grid; }
@@ -154,8 +157,11 @@
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
             <div id="chatHeader" style="font-weight:700">Eloxa AI</div>
             <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:370px"></div>
-            <form id="chatForm" style="display:flex;gap:8px">
-              <input id="chatInput" placeholder="Send a message or ask Eloxa AI..." required />
+            <div id="chatAttachPreview" style="font-size:12px;color:var(--muted)"></div>
+            <form id="chatForm" style="display:flex;gap:8px;align-items:center">
+              <button class="btn" id="chatAttachBtn" type="button" title="Attach image or file">📎</button>
+              <input type="file" id="chatFileInput" style="display:none" />
+              <input id="chatInput" placeholder="Send a message or ask Eloxa AI..." />
               <button class="btn btn-primary" type="submit">Send</button>
             </form>
           </div>
@@ -167,7 +173,7 @@
           <div class="profile-top">
             <div class="avatar-wrap">
               <div id="profileAvatarBox" class="avatar-lg">E</div>
-              <label class="avatar-plus" title="Change avatar">+</label>
+              <button type="button" class="avatar-plus" id="avatarPlusBtn" title="Change avatar">+</button>
               <input type="file" id="avatarFile" accept="image/*" style="display:none" />
             </div>
             <div style="flex:1;min-width:220px">
@@ -177,17 +183,18 @@
               </div>
               <div class="stats">
                 <div class="stat"><strong id="statPosts">0</strong><span>posts</span></div>
-                <div class="stat"><strong id="statFollowers">34</strong><span>followers</span></div>
-                <div class="stat"><strong id="statFollowing">73</strong><span>following</span></div>
+                <div class="stat"><strong id="statFollowers">0</strong><span>followers</span></div>
+                <div class="stat"><strong id="statFollowing">0</strong><span>following</span></div>
               </div>
               <p id="profileBioText" style="margin:8px 0 0;color:var(--muted);font-size:14px">Electronics, Arduino & ESP32 builder.</p>
             </div>
           </div>
 
           <div class="profile-actions">
-            <button class="btn" id="toggleEditProfileBtn">Edit profile</button>
-            <button class="btn" id="shareProfileBtn">Share profile</button>
-            <button class="btn btn-primary" id="profilePublishBtn">+ Create post</button>
+            <button class="btn btn-primary" id="followProfileBtn" type="button">Follow</button>
+            <button class="btn" id="toggleEditProfileBtn" type="button">Edit profile</button>
+            <button class="btn" id="shareProfileBtn" type="button">Share profile</button>
+            <button class="btn" id="profilePublishBtn" type="button">+ Create post</button>
           </div>
 
           <div id="editProfileBox" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
@@ -196,7 +203,7 @@
               <div><label>Display Name</label><input id="profNameInput" placeholder="Ouxa" /></div>
             </div>
             <div style="margin-bottom:10px"><label>Bio</label><textarea id="profBioInput" rows="2"></textarea></div>
-            <button class="btn btn-primary" id="saveProfileBtn">Save changes</button>
+            <button class="btn btn-primary" id="saveProfileBtn" type="button">Save changes</button>
           </div>
 
           <div class="profile-grid" id="profilePostsGrid"></div>
@@ -282,9 +289,16 @@ let bookmarks = JSON.parse(localStorage.getItem("eloxa_bm") || "[]");
 let likes = JSON.parse(localStorage.getItem("eloxa_likes") || "[]");
 let commentsMap = JSON.parse(localStorage.getItem("eloxa_comments") || "{}");
 let localPosts = JSON.parse(localStorage.getItem("eloxa_local_posts") || "[]");
+let deletedIds = JSON.parse(localStorage.getItem("eloxa_deleted_posts") || "[]");
 
 let profileData = JSON.parse(localStorage.getItem("eloxa_profile") || JSON.stringify({
   handle: "ouxa09", name: "Ouxa", bio: "Electronics, Arduino & ESP32 builder.", avatarUrl: ""
+}));
+
+// Followers / Following state (starts at 0)
+let socialGraph = JSON.parse(localStorage.getItem("eloxa_social") || JSON.stringify({
+  following: [],
+  followersByUser: {}
 }));
 
 let dmThreads = JSON.parse(localStorage.getItem("eloxa_dm_threads") || JSON.stringify({
@@ -293,9 +307,28 @@ let dmThreads = JSON.parse(localStorage.getItem("eloxa_dm_threads") || JSON.stri
   sara: { title: "Sara B.", type: "DM", subtitle: "Direct message", messages: [] }
 }));
 let activeThread = "ai";
+let pendingChatAttachment = null;
 
 const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
 const fileToDataUrl = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+
+async function compressImage(file, maxSize = 420) {
+  const dataUrl = await fileToDataUrl(file);
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 
 function currentActorKey() { return (currentUser?.email || profileData.handle || "ouxa09").toLowerCase(); }
 function canControlDemo() {
@@ -356,8 +389,8 @@ window.setTag = (t) => { activeTag = t; renderTags(); renderFeed(); };
 
 function mergeAndRenderPosts() {
   const byId = new Map();
-  [...dbPosts, ...localPosts].forEach(p => byId.set(p.id, p));
-  if (!hideDemo) DEMO_POSTS.forEach(p => { if (!byId.has(p.id)) byId.set(p.id, p); });
+  [...dbPosts, ...localPosts].forEach(p => { if (!deletedIds.includes(String(p.id))) byId.set(String(p.id), p); });
+  if (!hideDemo) DEMO_POSTS.forEach(p => { if (!byId.has(p.id) && !deletedIds.includes(p.id)) byId.set(p.id, p); });
   posts = Array.from(byId.values()).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
   document.getElementById("postsCount").textContent = posts.length;
   document.getElementById("bmCount").textContent = bookmarks.length;
@@ -391,8 +424,27 @@ async function loadPosts() {
   mergeAndRenderPosts();
 }
 
+window.deletePost = async (id) => {
+  const sid = String(id);
+  if (!confirm("Delete this post?")) return;
+  if (!deletedIds.includes(sid)) {
+    deletedIds.push(sid);
+    localStorage.setItem("eloxa_deleted_posts", JSON.stringify(deletedIds));
+  }
+  localPosts = localPosts.filter(p => String(p.id) !== sid);
+  localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
+  try {
+    await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(sid)}`, {
+      method: "DELETE",
+      headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
+    });
+  } catch {}
+  mergeAndRenderPosts();
+};
+
 function postCardHTML(p) {
   const liked = likes.includes(p.id), saved = bookmarks.includes(p.id), list = commentsMap[p.id] || [];
+  const canDelete = !p.isDemo;
   return `
     <article class="card">
       <div class="post-head">
@@ -403,7 +455,10 @@ function postCardHTML(p) {
             <div style="font-size:12px;color:var(--muted)">${new Date(p.created_at || Date.now()).toLocaleString()}</div>
           </div>
         </div>
-        <button class="btn" onclick="toggleBookmark('${p.id}')">${saved ? "Saved" : "Save"}</button>
+        <div style="display:flex;gap:6px">
+          <button class="btn" onclick="toggleBookmark('${p.id}')">${saved ? "Saved" : "Save"}</button>
+          ${canDelete ? `<button class="btn btn-danger" onclick="deletePost('${p.id}')">Delete</button>` : ""}
+        </div>
       </div>
       <h3 style="margin:12px 0 6px">${escapeHtml(p.title)}</h3>
       <p style="margin:0;color:var(--muted)">${escapeHtml(p.text)}</p>
@@ -435,13 +490,26 @@ function renderBookmarks() {
 
 function renderProfile() {
   const urlParams = new URLSearchParams(location.search);
-  const viewedHandle = (urlParams.get("u") || profileData.handle || "ouxa09").toLowerCase();
+  const myHandle = (profileData.handle || "ouxa09").toLowerCase();
+  const viewedHandle = (urlParams.get("u") || myHandle).toLowerCase();
+  const isOwnProfile = viewedHandle === myHandle;
+
   const mine = posts.filter(p => !p.isDemo && (p.authorKey === currentActorKey() || p.authorKey === viewedHandle));
 
   document.getElementById("profileHandle").textContent = viewedHandle;
   document.getElementById("profileDisplayName").textContent = profileData.name || "Maker";
   document.getElementById("profileBioText").textContent = profileData.bio || "";
   document.getElementById("statPosts").textContent = mine.length;
+
+  const followersCount = (socialGraph.followersByUser[viewedHandle] || []).length;
+  const followingCount = (socialGraph.following || []).length;
+  document.getElementById("statFollowers").textContent = followersCount;
+  document.getElementById("statFollowing").textContent = followingCount;
+
+  const followBtn = document.getElementById("followProfileBtn");
+  const isFollowing = (socialGraph.following || []).includes(viewedHandle);
+  followBtn.style.display = isOwnProfile ? "none" : "inline-flex";
+  followBtn.textContent = isFollowing ? "Following" : "Follow";
 
   const box = document.getElementById("profileAvatarBox");
   box.innerHTML = profileData.avatarUrl
@@ -457,6 +525,24 @@ function renderProfile() {
       `).join("")
     : `<div class="card" style="grid-column:1/-1;text-align:center">Create your first post to show it here.</div>`;
 }
+
+document.getElementById("followProfileBtn").onclick = () => {
+  const urlParams = new URLSearchParams(location.search);
+  const viewedHandle = (urlParams.get("u") || profileData.handle || "ouxa09").toLowerCase();
+  const actor = currentActorKey();
+  const list = socialGraph.following || [];
+  const followers = socialGraph.followersByUser[viewedHandle] || [];
+
+  if (list.includes(viewedHandle)) {
+    socialGraph.following = list.filter(x => x !== viewedHandle);
+    socialGraph.followersByUser[viewedHandle] = followers.filter(x => x !== actor);
+  } else {
+    socialGraph.following = [...list, viewedHandle];
+    socialGraph.followersByUser[viewedHandle] = [...new Set([...followers, actor])];
+  }
+  localStorage.setItem("eloxa_social", JSON.stringify(socialGraph));
+  renderProfile();
+};
 
 window.toggleLike = (id) => { likes = likes.includes(id) ? likes.filter(x=>x!==id) : [...likes, id]; localStorage.setItem("eloxa_likes", JSON.stringify(likes)); renderFeed(); };
 window.toggleBookmark = (id) => { bookmarks = bookmarks.includes(id) ? bookmarks.filter(x=>x!==id) : [...bookmarks, id]; localStorage.setItem("eloxa_bm", JSON.stringify(bookmarks)); document.getElementById("bmCount").textContent = bookmarks.length; renderFeed(); renderBookmarks(); };
@@ -526,7 +612,7 @@ document.getElementById("closePublish").onclick = () => publishModal.classList.r
 document.getElementById("publishForm").onsubmit = async (e) => {
   e.preventDefault();
   const file = document.getElementById("postImage").files[0];
-  const imageUrl = file ? await fileToDataUrl(file) : "";
+  const imageUrl = file ? await compressImage(file, 900) : "";
   const actorKey = currentActorKey();
   const authorName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
   const payload = { text: postBody.value, code: postCode.value, imageUrl, avatarUrl: profileData.avatarUrl || "", tag: postTag.value, authorName, authorKey };
@@ -580,9 +666,10 @@ document.getElementById("saveProfileBtn").onclick = () => {
   document.getElementById("editProfileBox").style.display = "none";
   renderProfile();
 };
+document.getElementById("avatarPlusBtn").onclick = () => document.getElementById("avatarFile").click();
 document.getElementById("avatarFile").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  profileData.avatarUrl = await fileToDataUrl(f);
+  profileData.avatarUrl = await compressImage(f, 320);
   localStorage.setItem("eloxa_profile", JSON.stringify(profileData));
   renderProfile(); renderFeed();
 };
@@ -592,7 +679,7 @@ document.getElementById("shareProfileBtn").onclick = async () => {
   catch { prompt("Copy your profile link:", url); }
 };
 
-// Direct Messages + Groups + Eloxa AI
+// Direct Messages + Groups + Attachments + Eloxa AI
 function renderDmList() {
   document.getElementById("dmList").innerHTML = Object.entries(dmThreads).map(([key, t]) => `
     <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
@@ -624,22 +711,43 @@ document.getElementById("createGroupBtn").onclick = () => {
   renderDmList(); renderChat();
 };
 
+document.getElementById("chatAttachBtn").onclick = () => document.getElementById("chatFileInput").click();
+document.getElementById("chatFileInput").onchange = async (e) => {
+  const file = e.target.files[0]; if (!file) return;
+  const isImg = file.type.startsWith("image/");
+  const dataUrl = isImg ? await compressImage(file, 720) : await fileToDataUrl(file);
+  pendingChatAttachment = { name: file.name, isImg, dataUrl };
+  document.getElementById("chatAttachPreview").textContent = `Attached: ${file.name}`;
+};
+
 function renderChat() {
   const t = dmThreads[activeThread] || { title: "Chat", messages: [] };
   document.getElementById("chatHeader").textContent = `${t.title} (${t.type || "DM"})`;
-  document.getElementById("chatMessages").innerHTML = t.messages.map(m =>
-    `<div class="msg ${m.me?'me':''}"><strong>${escapeHtml(m.sender)}</strong><div>${escapeHtml(m.text)}</div></div>`
-  ).join("");
+  document.getElementById("chatMessages").innerHTML = t.messages.map(m => `
+    <div class="msg ${m.me?'me':''}">
+      <strong>${escapeHtml(m.sender)}</strong>
+      ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+      ${m.attachment?.isImg ? `<img class="msg-img" src="${escapeHtml(m.attachment.dataUrl)}" alt="${escapeHtml(m.attachment.name)}"/>` : ""}
+      ${m.attachment && !m.attachment.isImg ? `<a class="msg-file" href="${escapeHtml(m.attachment.dataUrl)}" download="${escapeHtml(m.attachment.name)}">📄 ${escapeHtml(m.attachment.name)}</a>` : ""}
+    </div>
+  `).join("");
 }
+
 document.getElementById("chatForm").onsubmit = (e) => {
-  e.preventDefault(); const txt = chatInput.value.trim(); if (!txt) return;
+  e.preventDefault();
+  const txt = chatInput.value.trim();
+  if (!txt && !pendingChatAttachment) return;
   const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  dmThreads[activeThread].messages.push({ sender: meName, text: txt, me: true });
+  dmThreads[activeThread].messages.push({ sender: meName, text: txt, attachment: pendingChatAttachment, me: true });
   if (activeThread === "ai") {
     dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Check common GND, 3.3V stability, and serial baud rate.", me: false });
   }
+  pendingChatAttachment = null;
+  document.getElementById("chatFileInput").value = "";
+  document.getElementById("chatAttachPreview").textContent = "";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  chatInput.value = ""; renderChat();
+  chatInput.value = "";
+  renderChat();
 };
 
 (async () => {
