@@ -371,7 +371,12 @@ const fileToDataUrl = (file) => new Promise((res, rej) => { const r = new FileRe
 function currentActorKey() { return normalizeKey(currentUser?.email || profileData.handle || "ouxa09"); }
 function canControlDemo() {
   const email = normalizeKey(currentUser?.email || "");
-  return !email || ADMIN_EMAILS.map(normalizeKey).includes(email);
+  return ADMIN_EMAILS.map(normalizeKey).includes(email);
+}
+function isGroupAdmin(t) {
+  if (!t || t.type !== "GROUP") return false;
+  const actor = currentActorKey();
+  return t.ownerKey === actor || (t.ownerKey === "admin" && canControlDemo());
 }
 
 function pushNotification(text) {
@@ -412,7 +417,8 @@ async function compressImage(file, maxSize = 420) {
 
 function updateDemoButton() {
   const btn = document.getElementById("toggleDemoBtn");
-  btn.style.display = canControlDemo() ? "inline-flex" : "none";
+  const email = normalizeKey(currentUser?.email || "");
+  btn.style.display = (!email || canControlDemo()) ? "inline-flex" : "none";
   btn.textContent = hideDemo ? "Show Demo Posts" : "Hide Demo Posts";
 }
 
@@ -737,15 +743,14 @@ document.getElementById("shareProfileBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
 };
 
-// Groups (Private admin-only add + Delete/Leave) + One-sided DM Delete + AI
 function canViewThread(t) {
   if (t.type !== "GROUP" || t.privacy !== "private") return true;
   const actor = currentActorKey();
-  return t.ownerKey === actor || (t.members || []).includes(actor);
+  return isGroupAdmin(t) || (t.members || []).includes(actor);
 }
 function isMemberOfThread(t) {
   if (t.type !== "GROUP") return true;
-  if (t.privacy !== "private") return (t.members || []).includes(currentActorKey()) || t.ownerKey === currentActorKey();
+  if (t.privacy !== "private") return (t.members || []).includes(currentActorKey()) || isGroupAdmin(t);
   return true;
 }
 
@@ -753,7 +758,7 @@ function renderDmList() {
   const actor = currentActorKey();
   const entries = Object.entries(dmThreads).filter(([, t]) => canViewThread(t));
   document.getElementById("dmList").innerHTML = entries.map(([key, t]) => {
-    const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !(t.members || []).includes(actor) && t.ownerKey !== actor;
+    const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !(t.members || []).includes(actor) && !isGroupAdmin(t);
     const label = t.type === "GROUP" ? (t.privacy === "private" ? "PRIVATE" : "PUBLIC") : (t.type || "DM");
     return `
       <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
@@ -784,7 +789,7 @@ window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(
 
 document.getElementById("deleteGroupBtn").onclick = () => {
   const t = dmThreads[activeThread];
-  if (!t || t.type !== "GROUP" || t.ownerKey !== currentActorKey()) return;
+  if (!isGroupAdmin(t)) return;
   if (!confirm(`Delete group "${t.title}"?`)) return;
   const title = t.title;
   delete dmThreads[activeThread];
@@ -797,12 +802,10 @@ document.getElementById("deleteGroupBtn").onclick = () => {
 document.getElementById("leaveGroupBtn").onclick = () => {
   const t = dmThreads[activeThread];
   const actor = currentActorKey();
-  if (!t || t.type !== "GROUP" || t.ownerKey === actor) return;
+  if (!t || t.type !== "GROUP" || isGroupAdmin(t)) return;
   if (!confirm(`Leave group "${t.title}"?`)) return;
   t.members = (t.members || []).filter(m => m !== actor);
-  if (t.privacy === "private") {
-    activeThread = "ai";
-  }
+  if (t.privacy === "private") activeThread = "ai";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
   pushNotification(`Left group "${t.title}".`);
   renderDmList(); renderChat();
@@ -853,7 +856,7 @@ document.getElementById("groupForm").onsubmit = (e) => {
 
 document.getElementById("addMemberBtn").onclick = () => {
   const t = dmThreads[activeThread];
-  if (!t || t.type !== "GROUP" || t.privacy !== "private" || t.ownerKey !== currentActorKey()) return;
+  if (!isGroupAdmin(t) || t.privacy !== "private") return;
   const member = normalizeKey(addMemberInput.value); if (!member) return;
   t.members = [...new Set([...(t.members || []), member])];
   addMemberInput.value = "";
@@ -903,7 +906,7 @@ function renderChat() {
   const t = dmThreads[activeThread];
   const actor = currentActorKey();
   const isGroup = t.type === "GROUP";
-  const isGroupOwner = isGroup && t.ownerKey === actor;
+  const isGroupOwner = isGroupAdmin(t);
   const isMember = !isGroup || isGroupOwner || (t.members || []).includes(actor);
 
   document.getElementById("adminAddMemberBox").style.display = (isGroup && t.privacy === "private" && isGroupOwner) ? "flex" : "none";
