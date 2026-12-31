@@ -1,9 +1,14 @@
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Eloxa — Electronics & CS Maker Community</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ctext x='256' y='345' text-anchor='middle' font-family='system-ui,sans-serif' font-size='300' font-weight='800' fill='%23051018'%3EE%3C/text%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="icon-512.png" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0d1424" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
@@ -137,6 +142,7 @@
       </div>
       <div id="topbarControls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button class="btn" id="toggleDemoBtn">Hide Demo Posts</button>
+        <button class="btn" id="downloadIconBtn" type="button">Download Icon</button>
         <button class="btn" id="themeBtn">☀️</button>
         <span id="userPill" style="font-size:13px;color:var(--muted)"></span>
         <button class="btn" id="authBtn">Sign in</button>
@@ -394,6 +400,29 @@ function isGroupAdmin(t) {
   if (!t || t.type !== "GROUP") return false;
   return getGroupAdmins(t).includes(currentActorKey());
 }
+
+document.getElementById("downloadIconBtn").onclick = () => {
+  const c = document.createElement("canvas");
+  c.width = 512; c.height = 512;
+  const ctx = c.getContext("2d");
+  const g = ctx.createLinearGradient(0, 0, 512, 512);
+  g.addColorStop(0, "#22c55e");
+  g.addColorStop(1, "#3b82f6");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 512, 512, 112);
+  ctx.fill();
+  ctx.fillStyle = "#051018";
+  ctx.font = "800 280px system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("E", 256, 272);
+
+  const a = document.createElement("a");
+  a.href = c.toDataURL("image/png");
+  a.download = "icon-512.png";
+  a.click();
+};
 
 function pushNotification(text) {
   notifications.unshift({ id: "n_" + Date.now(), text, time: new Date().toLocaleTimeString() });
