@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
@@ -87,14 +88,16 @@
     .profile-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
     .profile-tile .tile-label { position: relative; z-index: 2; background: rgba(7,11,20,.72); padding: 4px 8px; border-radius: 8px; font-size: 12px; }
 
-    .chat-layout { display: grid; grid-template-columns: 300px 1fr; gap: 14px; min-height: 520px; }
-    .chat-item { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+    .chat-layout { display: grid; grid-template-columns: 315px 1fr; gap: 14px; min-height: 520px; }
+    .chat-item { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .chat-item.active { border-color: var(--accent); }
+    .chat-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .msg { padding: 10px 12px; border-radius: 12px; max-width: 78%; margin-bottom: 8px; background: var(--panel-2); border: 1px solid var(--border); }
     .msg.me { margin-inline-start: auto; background: #1d4ed8; color: #fff; border-color: transparent; }
     .msg-img { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; object-fit: cover; }
     .msg-file { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.22); color: inherit; text-decoration: none; font-size: 12.5px; }
     .msg-audio { width: 240px; max-width: 100%; margin-top: 6px; display: block; }
+    .group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 
     .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
@@ -153,14 +156,22 @@
               <button class="btn" id="addDmBtn" type="button">DM</button>
             </div>
             <div style="display:flex;gap:6px;margin-bottom:12px">
-              <input id="newGroupInput" placeholder="New group name..." />
-              <button class="btn btn-primary" id="createGroupBtn" type="button">+ Group</button>
+              <button class="btn btn-primary" style="width:100%" id="openGroupModalBtn" type="button">+ Create Group (Private / Public)</button>
             </div>
             <div id="dmList"></div>
           </div>
           <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <div id="chatHeader" style="font-weight:700">Eloxa AI</div>
-            <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:370px"></div>
+            <div class="group-bar">
+              <div>
+                <div id="chatHeader" style="font-weight:700">Eloxa AI</div>
+                <div id="groupMembersInfo" style="font-size:12px;color:var(--muted)"></div>
+              </div>
+              <div id="adminAddMemberBox" style="display:none;gap:6px;align-items:center">
+                <input id="addMemberInput" placeholder="Add member handle/email..." style="width:190px" />
+                <button class="btn btn-primary" id="addMemberBtn" type="button">+ Add Member</button>
+              </div>
+            </div>
+            <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
             <div id="chatAttachPreview" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
             <form id="chatForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <button class="btn" id="chatAttachBtn" type="button" title="Attach image or file">📎</button>
@@ -225,6 +236,25 @@
         </div>
       </section>
     </main>
+  </div>
+</div>
+
+<!-- Group Modal -->
+<div class="modal-backdrop" id="groupModal">
+  <div class="modal">
+    <h3>Create Group Chat</h3>
+    <form id="groupForm" style="display:flex;flex-direction:column;gap:10px">
+      <input id="groupNameInput" placeholder="Group name (e.g. Robotics Team)" required />
+      <select id="groupPrivacySelect">
+        <option value="private">Private (Admin-only adds members)</option>
+        <option value="public">Public (Anyone can join)</option>
+      </select>
+      <input id="groupInitialMembers" placeholder="Initial members (optional, comma-separated)" />
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button type="button" class="btn" id="closeGroupModal">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create Group</button>
+      </div>
+    </form>
   </div>
 </div>
 
@@ -330,7 +360,14 @@ let audioChunks = [];
 let recStartTime = 0;
 
 const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+const normalizeKey = (s) => String(s || "").trim().toLowerCase();
 const fileToDataUrl = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+
+function currentActorKey() { return normalizeKey(currentUser?.email || profileData.handle || "ouxa09"); }
+function canControlDemo() {
+  const email = normalizeKey(currentUser?.email || "");
+  return !email || ADMIN_EMAILS.map(normalizeKey).includes(email);
+}
 
 function pushNotification(text) {
   notifications.unshift({ id: "n_" + Date.now(), text, time: new Date().toLocaleTimeString() });
@@ -338,7 +375,6 @@ function pushNotification(text) {
   localStorage.setItem("eloxa_notifications", JSON.stringify(notifications));
   renderNotifications();
 }
-
 function renderNotifications() {
   document.getElementById("notifCount").textContent = notifications.length;
   const box = document.getElementById("notifList");
@@ -347,11 +383,8 @@ function renderNotifications() {
     ? notifications.map(n => `<div class="notif-item"><span>${escapeHtml(n.text)}</span><span style="font-size:12px;color:var(--muted)">${escapeHtml(n.time)}</span></div>`).join("")
     : `<div style="color:var(--muted)">No notifications yet.</div>`;
 }
-
 document.getElementById("clearNotifsBtn").onclick = () => {
-  notifications = [];
-  localStorage.setItem("eloxa_notifications", "[]");
-  renderNotifications();
+  notifications = []; localStorage.setItem("eloxa_notifications", "[]"); renderNotifications();
 };
 
 async function compressImage(file, maxSize = 420) {
@@ -372,12 +405,6 @@ async function compressImage(file, maxSize = 420) {
   });
 }
 
-function currentActorKey() { return (currentUser?.email || profileData.handle || "ouxa09").toLowerCase(); }
-function canControlDemo() {
-  const email = (currentUser?.email || "").toLowerCase();
-  return !email || ADMIN_EMAILS.map(e => e.toLowerCase()).includes(email);
-}
-
 function updateDemoButton() {
   const btn = document.getElementById("toggleDemoBtn");
   btn.style.display = canControlDemo() ? "inline-flex" : "none";
@@ -389,10 +416,8 @@ async function syncDemoSettingToCloud(val) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`,
-        "Prefer": "resolution=merge-duplicates"
+        "Content-Type": "application/json", "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`, "Prefer": "resolution=merge-duplicates"
       },
       body: JSON.stringify([{ key: "hide_demo_posts", value: val ? "1" : "0" }])
     });
@@ -420,8 +445,7 @@ document.getElementById("toggleDemoBtn").onclick = async () => {
   hideDemo = !hideDemo;
   localStorage.setItem("eloxa_hide_demo", hideDemo ? "1" : "0");
   await syncDemoSettingToCloud(hideDemo);
-  updateDemoButton();
-  mergeAndRenderPosts();
+  updateDemoButton(); mergeAndRenderPosts();
 };
 
 function renderTags() {
@@ -453,7 +477,7 @@ async function loadPosts() {
         try { parsed = JSON.parse(p.body || "{}"); } catch {}
         return {
           ...p, isDemo: false,
-          authorKey: (parsed.authorKey || p.author_id || "").toLowerCase(),
+          authorKey: normalizeKey(parsed.authorKey || p.author_id || ""),
           text: parsed.text || p.body || "", code: parsed.code || "",
           imageUrl: parsed.imageUrl || "", avatarUrl: parsed.avatarUrl || "",
           tag: parsed.tag || "#Arduino", authorName: parsed.authorName || "Maker"
@@ -462,27 +486,21 @@ async function loadPosts() {
     }
   } catch {}
   document.getElementById("syncStatus").textContent = cloudConnected ? "Cloud Sync: Connected" : "Cloud Sync: Local Fallback";
-  updateDemoButton();
-  mergeAndRenderPosts();
+  updateDemoButton(); mergeAndRenderPosts();
 }
 
 window.deletePost = async (id) => {
   const sid = String(id);
   if (!confirm("Delete this post?")) return;
-  if (!deletedIds.includes(sid)) {
-    deletedIds.push(sid);
-    localStorage.setItem("eloxa_deleted_posts", JSON.stringify(deletedIds));
-  }
+  if (!deletedIds.includes(sid)) { deletedIds.push(sid); localStorage.setItem("eloxa_deleted_posts", JSON.stringify(deletedIds)); }
   localPosts = localPosts.filter(p => String(p.id) !== sid);
   localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
   try {
     await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(sid)}`, {
-      method: "DELETE",
-      headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
+      method: "DELETE", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
     });
   } catch {}
-  pushNotification("You deleted a post.");
-  mergeAndRenderPosts();
+  pushNotification("You deleted a post."); mergeAndRenderPosts();
 };
 
 window.openEditPost = (id) => {
@@ -492,10 +510,7 @@ window.openEditPost = (id) => {
   document.getElementById("publishModalTitle").textContent = "Edit Post";
   document.getElementById("publishSubmitBtn").textContent = "Save Changes";
   document.getElementById("postImageRow").style.display = "none";
-  postTitle.value = p.title || "";
-  postTag.value = p.tag || "#Arduino";
-  postBody.value = p.text || "";
-  postCode.value = p.code || "";
+  postTitle.value = p.title || ""; postTag.value = p.tag || "#Arduino"; postBody.value = p.text || ""; postCode.value = p.code || "";
   publishModal.classList.add("open");
 };
 
@@ -548,12 +563,11 @@ function renderBookmarks() {
 
 function renderProfile() {
   const urlParams = new URLSearchParams(location.search);
-  const myHandle = (profileData.handle || "ouxa09").toLowerCase();
-  const viewedHandle = (urlParams.get("u") || myHandle).toLowerCase();
+  const myHandle = normalizeKey(profileData.handle || "ouxa09");
+  const viewedHandle = normalizeKey(urlParams.get("u") || myHandle);
   const isOwnProfile = viewedHandle === myHandle;
 
   const mine = posts.filter(p => !p.isDemo && (p.authorKey === currentActorKey() || p.authorKey === viewedHandle));
-
   document.getElementById("profileHandle").textContent = viewedHandle;
   document.getElementById("profileDisplayName").textContent = profileData.name || "Maker";
   document.getElementById("profileBioText").textContent = profileData.bio || "";
@@ -575,22 +589,15 @@ function renderProfile() {
     : (profileData.name || profileData.handle || "E")[0].toUpperCase();
 
   document.getElementById("profilePostsGrid").innerHTML = mine.length
-    ? mine.map(p => `
-        <div class="profile-tile" onclick="switchView('feed')">
-          ${p.imageUrl ? `<img src="${escapeHtml(p.imageUrl)}" alt=""/>` : ""}
-          <div class="tile-label">${escapeHtml(p.title)}</div>
-        </div>
-      `).join("")
+    ? mine.map(p => `<div class="profile-tile" onclick="switchView('feed')">${p.imageUrl ? `<img src="${escapeHtml(p.imageUrl)}" alt=""/>` : ""}<div class="tile-label">${escapeHtml(p.title)}</div></div>`).join("")
     : `<div class="card" style="grid-column:1/-1;text-align:center">Create your first post to show it here.</div>`;
 }
 
 document.getElementById("followProfileBtn").onclick = () => {
-  const urlParams = new URLSearchParams(location.search);
-  const viewedHandle = (urlParams.get("u") || profileData.handle || "ouxa09").toLowerCase();
+  const viewedHandle = normalizeKey(new URLSearchParams(location.search).get("u") || profileData.handle || "ouxa09");
   const actor = currentActorKey();
   const list = socialGraph.following || [];
   const followers = socialGraph.followersByUser[viewedHandle] || [];
-
   if (list.includes(viewedHandle)) {
     socialGraph.following = list.filter(x => x !== viewedHandle);
     socialGraph.followersByUser[viewedHandle] = followers.filter(x => x !== actor);
@@ -600,8 +607,7 @@ document.getElementById("followProfileBtn").onclick = () => {
     socialGraph.followersByUser[viewedHandle] = [...new Set([...followers, actor])];
     pushNotification(`You followed @${viewedHandle}.`);
   }
-  localStorage.setItem("eloxa_social", JSON.stringify(socialGraph));
-  renderProfile();
+  localStorage.setItem("eloxa_social", JSON.stringify(socialGraph)); renderProfile();
 };
 
 window.toggleLike = (id) => {
@@ -616,9 +622,7 @@ window.focusComment = (id) => document.getElementById("cinput-" + id)?.focus();
 window.addComment = (e, id) => {
   e.preventDefault(); const inp = document.getElementById("cinput-" + id); if (!inp.value.trim()) return;
   commentsMap[id] = [...(commentsMap[id] || []), { user: profileData.handle || "Maker", text: inp.value.trim() }];
-  localStorage.setItem("eloxa_comments", JSON.stringify(commentsMap));
-  pushNotification("New comment posted.");
-  inp.value = ""; renderFeed();
+  localStorage.setItem("eloxa_comments", JSON.stringify(commentsMap)); pushNotification("New comment posted."); inp.value = ""; renderFeed();
 };
 
 function switchView(v) {
@@ -633,13 +637,11 @@ document.querySelectorAll(".nav-btn").forEach(btn => { btn.onclick = () => switc
 
 document.getElementById("themeBtn").onclick = () => {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next);
-  document.getElementById("themeBtn").textContent = next === "dark" ? "☀️" : "🌙";
+  document.documentElement.setAttribute("data-theme", next); document.getElementById("themeBtn").textContent = next === "dark" ? "☀️" : "🌙";
 };
 document.getElementById("langBtn").onclick = () => {
   const isAr = document.documentElement.dir === "rtl";
-  document.documentElement.dir = isAr ? "ltr" : "rtl";
-  document.getElementById("langBtn").textContent = isAr ? "AR" : "EN";
+  document.documentElement.dir = isAr ? "ltr" : "rtl"; document.getElementById("langBtn").textContent = isAr ? "AR" : "EN";
 };
 
 const authModal = document.getElementById("authModal");
@@ -650,36 +652,27 @@ document.getElementById("authBtn").onclick = async () => {
 document.getElementById("closeAuth").onclick = () => authModal.classList.remove("open");
 document.getElementById("signInBtn").onclick = async () => {
   const email = authEmail.value.trim(), password = authPassword.value;
-  try {
-    const { data, error } = await sb.auth.signInWithPassword({ email, password });
-    currentUser = error ? { id: email, email } : data.user;
-  } catch { currentUser = { id: email, email }; }
-  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser));
-  authModal.classList.remove("open"); syncAuthUI();
+  try { const { data, error } = await sb.auth.signInWithPassword({ email, password }); currentUser = error ? { id: email, email } : data.user; }
+  catch { currentUser = { id: email, email }; }
+  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser)); authModal.classList.remove("open"); syncAuthUI();
 };
 document.getElementById("signUpBtn").onclick = async () => {
   const email = authEmail.value.trim(), password = authPassword.value;
-  try {
-    const { data, error } = await sb.auth.signUp({ email, password });
-    currentUser = error ? { id: email, email } : (data.user || { id: email, email });
-  } catch { currentUser = { id: email, email }; }
-  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser));
-  authModal.classList.remove("open"); syncAuthUI();
+  try { const { data, error } = await sb.auth.signUp({ email, password }); currentUser = error ? { id: email, email } : (data.user || { id: email, email }); }
+  catch { currentUser = { id: email, email }; }
+  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser)); authModal.classList.remove("open"); syncAuthUI();
 };
 function syncAuthUI() {
   document.getElementById("userPill").textContent = currentUser ? currentUser.email : "";
   document.getElementById("authBtn").textContent = currentUser ? "Sign out" : "Sign in";
-  updateDemoButton(); renderProfile();
+  updateDemoButton(); renderProfile(); renderDmList(); renderChat();
 }
 
 const publishModal = document.getElementById("publishModal");
 const openPublish = () => {
-  editingPostId = null;
-  document.getElementById("publishModalTitle").textContent = "Publish Project / Post";
-  document.getElementById("publishSubmitBtn").textContent = "Publish";
-  document.getElementById("postImageRow").style.display = "block";
-  document.getElementById("publishForm").reset();
-  publishModal.classList.add("open");
+  editingPostId = null; document.getElementById("publishModalTitle").textContent = "Publish Project / Post";
+  document.getElementById("publishSubmitBtn").textContent = "Publish"; document.getElementById("postImageRow").style.display = "block";
+  document.getElementById("publishForm").reset(); publishModal.classList.add("open");
 };
 document.getElementById("openPublishBtn").onclick = openPublish;
 document.getElementById("profilePublishBtn").onclick = openPublish;
@@ -689,128 +682,141 @@ document.getElementById("publishForm").onsubmit = async (e) => {
   e.preventDefault();
   const actorKey = currentActorKey();
   const authorName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-
   if (editingPostId) {
     const target = posts.find(p => String(p.id) === String(editingPostId));
-    const updatedPayload = {
-      text: postBody.value, code: postCode.value,
-      imageUrl: target?.imageUrl || "", avatarUrl: profileData.avatarUrl || target?.avatarUrl || "",
-      tag: postTag.value, authorName, authorKey: target?.authorKey || actorKey
-    };
+    const updatedPayload = { text: postBody.value, code: postCode.value, imageUrl: target?.imageUrl || "", avatarUrl: profileData.avatarUrl || target?.avatarUrl || "", tag: postTag.value, authorName, authorKey: target?.authorKey || actorKey };
     localPosts = localPosts.map(p => String(p.id) === String(editingPostId) ? { ...p, title: postTitle.value, ...updatedPayload } : p);
     dbPosts = dbPosts.map(p => String(p.id) === String(editingPostId) ? { ...p, title: postTitle.value, ...updatedPayload } : p);
     localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
     try {
       await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(editingPostId)}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
+        method: "PATCH", headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
         body: JSON.stringify({ title: postTitle.value, body: JSON.stringify(updatedPayload) })
       });
     } catch {}
-    pushNotification(`Updated post "${postTitle.value}".`);
-    publishModal.classList.remove("open");
-    editingPostId = null;
-    mergeAndRenderPosts();
-    return;
+    pushNotification(`Updated post "${postTitle.value}".`); publishModal.classList.remove("open"); editingPostId = null; mergeAndRenderPosts(); return;
   }
-
   const file = document.getElementById("postImage").files[0];
   const imageUrl = file ? await compressImage(file, 900) : "";
   const payload = { text: postBody.value, code: postCode.value, imageUrl, avatarUrl: profileData.avatarUrl || "", tag: postTag.value, authorName, authorKey };
-  const record = {
-    id: "local-" + Date.now(), isDemo: false, authorKey,
-    created_at: new Date().toISOString(), title: postTitle.value,
-    text: payload.text, code: payload.code, imageUrl, avatarUrl: payload.avatarUrl,
-    tag: payload.tag, authorName
-  };
-
+  const record = { id: "local-" + Date.now(), isDemo: false, authorKey, created_at: new Date().toISOString(), title: postTitle.value, text: payload.text, code: payload.code, imageUrl, avatarUrl: payload.avatarUrl, tag: payload.tag, authorName };
   let savedCloud = false;
   try {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/posts`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`,
-        "Prefer": "return=minimal"
-      },
-      body: JSON.stringify([{
-        author_id: (currentUser?.id && currentUser.id.includes("-")) ? currentUser.id : "00000000-0000-0000-0000-000000000000",
-        title: postTitle.value,
-        body: JSON.stringify(payload),
-        kind: "post"
-      }])
+      method: "POST", headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Prefer": "return=minimal" },
+      body: JSON.stringify([{ author_id: (currentUser?.id && currentUser.id.includes("-")) ? currentUser.id : "00000000-0000-0000-0000-000000000000", title: postTitle.value, body: JSON.stringify(payload), kind: "post" }])
     });
     if (res.ok) savedCloud = true;
   } catch {}
-
-  if (!savedCloud) {
-    localPosts = [record, ...localPosts];
-    localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
-  }
-  pushNotification(`Published "${postTitle.value}".`);
-  publishModal.classList.remove("open"); e.target.reset();
-  await loadPosts();
+  if (!savedCloud) { localPosts = [record, ...localPosts]; localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts)); }
+  pushNotification(`Published "${postTitle.value}".`); publishModal.classList.remove("open"); e.target.reset(); await loadPosts();
 };
 
 document.getElementById("toggleEditProfileBtn").onclick = () => {
   const box = document.getElementById("editProfileBox");
   box.style.display = box.style.display === "none" ? "block" : "none";
-  profHandleInput.value = profileData.handle || "";
-  profNameInput.value = profileData.name || "";
-  profBioInput.value = profileData.bio || "";
+  profHandleInput.value = profileData.handle || ""; profNameInput.value = profileData.name || ""; profBioInput.value = profileData.bio || "";
 };
 document.getElementById("saveProfileBtn").onclick = () => {
-  profileData.handle = (profHandleInput.value.trim() || "ouxa09").toLowerCase();
-  profileData.name = profNameInput.value.trim() || "Ouxa";
-  profileData.bio = profBioInput.value.trim();
-  localStorage.setItem("eloxa_profile", JSON.stringify(profileData));
-  document.getElementById("editProfileBox").style.display = "none";
-  renderProfile();
+  profileData.handle = normalizeKey(profHandleInput.value || "ouxa09");
+  profileData.name = profNameInput.value.trim() || "Ouxa"; profileData.bio = profBioInput.value.trim();
+  localStorage.setItem("eloxa_profile", JSON.stringify(profileData)); document.getElementById("editProfileBox").style.display = "none"; renderProfile();
 };
 document.getElementById("avatarPlusBtn").onclick = () => document.getElementById("avatarFile").click();
 document.getElementById("avatarFile").onchange = async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  profileData.avatarUrl = await compressImage(f, 320);
-  localStorage.setItem("eloxa_profile", JSON.stringify(profileData));
-  renderProfile(); renderFeed();
+  profileData.avatarUrl = await compressImage(f, 320); localStorage.setItem("eloxa_profile", JSON.stringify(profileData)); renderProfile(); renderFeed();
 };
 document.getElementById("shareProfileBtn").onclick = async () => {
   const url = `${location.origin}${location.pathname}?u=${encodeURIComponent(profileData.handle || "ouxa09")}`;
-  try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); }
-  catch { prompt("Copy your profile link:", url); }
+  try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
 };
 
-// Direct Messages + Groups + Attachments + Voice Notes + Eloxa AI
-function renderDmList() {
-  document.getElementById("dmList").innerHTML = Object.entries(dmThreads).map(([key, t]) => `
-    <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
-      <div class="avatar-sm">${escapeHtml(t.title[0])}</div>
-      <div>
-        <div style="font-weight:700">${escapeHtml(t.title)} <span class="badge">${escapeHtml(t.type || "DM")}</span></div>
-        <div style="font-size:12px;color:var(--muted)">${escapeHtml(t.subtitle || "")}</div>
-      </div>
-    </div>
-  `).join("");
+// Groups (Private admin-only add + Public join) + DM + AI
+function canViewThread(t) {
+  if (t.type !== "GROUP" || t.privacy !== "private") return true;
+  const actor = currentActorKey();
+  return t.ownerKey === actor || (t.members || []).includes(actor);
 }
+function isMemberOfThread(t) {
+  if (t.type !== "GROUP") return true;
+  if (t.privacy !== "private") return (t.members || []).includes(currentActorKey()) || t.ownerKey === currentActorKey();
+  return true;
+}
+
+function renderDmList() {
+  const actor = currentActorKey();
+  const entries = Object.entries(dmThreads).filter(([, t]) => canViewThread(t));
+  document.getElementById("dmList").innerHTML = entries.map(([key, t]) => {
+    const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !(t.members || []).includes(actor) && t.ownerKey !== actor;
+    const label = t.type === "GROUP" ? (t.privacy === "private" ? "PRIVATE" : "PUBLIC") : (t.type || "DM");
+    return `
+      <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
+        <div class="chat-meta">
+          <div class="avatar-sm">${escapeHtml(t.title[0])}</div>
+          <div>
+            <div style="font-weight:700">${escapeHtml(t.title)} <span class="badge">${label}</span></div>
+            <div style="font-size:12px;color:var(--muted)">${escapeHtml(t.subtitle || "")}</div>
+          </div>
+        </div>
+        ${isPublicUnjoined ? `<button class="btn btn-primary" type="button" onclick="event.stopPropagation();joinPublicGroup('${key}')">Join</button>` : ""}
+      </div>
+    `;
+  }).join("");
+}
+
+window.joinPublicGroup = (key) => {
+  const t = dmThreads[key]; if (!t) return;
+  const actor = currentActorKey();
+  t.members = [...new Set([...(t.members || []), actor])];
+  activeThread = key;
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Joined public group "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
 window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(); };
 
 document.getElementById("addDmBtn").onclick = () => {
   const raw = newDmInput.value.trim(); if (!raw) return;
-  const key = "dm_" + raw.toLowerCase().replace(/[^a-z0-9@._-]/g, "");
+  const key = "dm_" + normalizeKey(raw).replace(/[^a-z0-9@._-]/g, "");
   if (!dmThreads[key]) dmThreads[key] = { title: raw, type: "DM", subtitle: "Direct message", messages: [] };
   activeThread = key; newDmInput.value = "";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  renderDmList(); renderChat();
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads)); renderDmList(); renderChat();
 };
 
-document.getElementById("createGroupBtn").onclick = () => {
-  const raw = newGroupInput.value.trim(); if (!raw) return;
+const groupModal = document.getElementById("groupModal");
+document.getElementById("openGroupModalBtn").onclick = () => groupModal.classList.add("open");
+document.getElementById("closeGroupModal").onclick = () => groupModal.classList.remove("open");
+
+document.getElementById("groupForm").onsubmit = (e) => {
+  e.preventDefault();
+  const title = groupNameInput.value.trim(); if (!title) return;
+  const privacy = groupPrivacySelect.value;
+  const ownerKey = currentActorKey();
+  const initialMembers = groupInitialMembers.value.split(",").map(normalizeKey).filter(Boolean);
+  const members = Array.from(new Set([ownerKey, ...initialMembers]));
   const key = "grp_" + Date.now();
-  dmThreads[key] = { title: raw, type: "GROUP", subtitle: "Group chat", messages: [{ sender: "System", text: `Group "${raw}" created.`, me: false }] };
-  activeThread = key; newGroupInput.value = "";
+  dmThreads[key] = {
+    title, type: "GROUP", privacy, ownerKey, members,
+    subtitle: privacy === "private" ? "Private • Admin adds" : "Public • Open join",
+    messages: [{ sender: "System", text: `${privacy === "private" ? "Private" : "Public"} group "${title}" created.`, me: false }]
+  };
+  activeThread = key;
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  renderDmList(); renderChat();
+  pushNotification(`Created ${privacy} group "${title}".`);
+  e.target.reset(); groupModal.classList.remove("open"); renderDmList(); renderChat();
+};
+
+document.getElementById("addMemberBtn").onclick = () => {
+  const t = dmThreads[activeThread];
+  if (!t || t.type !== "GROUP" || t.privacy !== "private" || t.ownerKey !== currentActorKey()) return;
+  const member = normalizeKey(addMemberInput.value); if (!member) return;
+  t.members = [...new Set([...(t.members || []), member])];
+  addMemberInput.value = "";
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Added @${member} to "${t.title}".`);
+  renderChat();
 };
 
 function renderAttachPreview() {
@@ -818,37 +824,24 @@ function renderAttachPreview() {
   const parts = [];
   if (pendingChatAttachment) parts.push(`File: ${pendingChatAttachment.name}`);
   if (pendingVoiceNote) parts.push(`Voice note (${pendingVoiceNote.duration}s)`);
-  box.innerHTML = parts.length
-    ? `<span>${escapeHtml(parts.join(" • "))}</span><button class="btn" type="button" onclick="clearPendingMedia()">Clear</button>`
-    : "";
+  box.innerHTML = parts.length ? `<span>${escapeHtml(parts.join(" • "))}</span><button class="btn" type="button" onclick="clearPendingMedia()">Clear</button>` : "";
 }
-window.clearPendingMedia = () => {
-  pendingChatAttachment = null; pendingVoiceNote = null;
-  document.getElementById("chatFileInput").value = "";
-  renderAttachPreview();
-};
+window.clearPendingMedia = () => { pendingChatAttachment = null; pendingVoiceNote = null; document.getElementById("chatFileInput").value = ""; renderAttachPreview(); };
 
 document.getElementById("chatAttachBtn").onclick = () => document.getElementById("chatFileInput").click();
 document.getElementById("chatFileInput").onchange = async (e) => {
   const file = e.target.files[0]; if (!file) return;
   const isImg = file.type.startsWith("image/");
   const dataUrl = isImg ? await compressImage(file, 720) : await fileToDataUrl(file);
-  pendingChatAttachment = { name: file.name, isImg, dataUrl };
-  renderAttachPreview();
+  pendingChatAttachment = { name: file.name, isImg, dataUrl }; renderAttachPreview();
 };
 
 document.getElementById("voiceRecordBtn").onclick = async () => {
   const btn = document.getElementById("voiceRecordBtn");
-  if (mediaRecorder && mediaRecorder.state === "recording") {
-    mediaRecorder.stop();
-    btn.classList.remove("btn-rec");
-    btn.textContent = "🎙️ Voice";
-    return;
-  }
+  if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); btn.classList.remove("btn-rec"); btn.textContent = "🎙️ Voice"; return; }
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioChunks = [];
-    recStartTime = Date.now();
+    audioChunks = []; recStartTime = Date.now();
     mediaRecorder = new MediaRecorder(stream);
     mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
     mediaRecorder.onstop = async () => {
@@ -856,56 +849,53 @@ document.getElementById("voiceRecordBtn").onclick = async () => {
       const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
       const dataUrl = await fileToDataUrl(blob);
       const duration = Math.max(1, Math.round((Date.now() - recStartTime) / 1000));
-      pendingVoiceNote = { dataUrl, duration };
-      renderAttachPreview();
+      pendingVoiceNote = { dataUrl, duration }; renderAttachPreview();
     };
-    mediaRecorder.start();
-    btn.classList.add("btn-rec");
-    btn.textContent = "⏹ Stop";
-  } catch (err) {
-    alert("Microphone permission failed: " + err.message);
-  }
+    mediaRecorder.start(); btn.classList.add("btn-rec"); btn.textContent = "⏹ Stop";
+  } catch (err) { alert("Microphone permission failed: " + err.message); }
 };
 
 function renderChat() {
-  const t = dmThreads[activeThread] || { title: "Chat", messages: [] };
-  document.getElementById("chatHeader").textContent = `${t.title} (${t.type || "DM"})`;
-  document.getElementById("chatMessages").innerHTML = t.messages.map(m => `
-    <div class="msg ${m.me?'me':''}">
-      <strong>${escapeHtml(m.sender)}</strong>
-      ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
-      ${m.voice?.dataUrl ? `<audio class="msg-audio" controls src="${escapeHtml(m.voice.dataUrl)}"></audio>` : ""}
-      ${m.attachment?.isImg ? `<img class="msg-img" src="${escapeHtml(m.attachment.dataUrl)}" alt="${escapeHtml(m.attachment.name)}"/>` : ""}
-      ${m.attachment && !m.attachment.isImg ? `<a class="msg-file" href="${escapeHtml(m.attachment.dataUrl)}" download="${escapeHtml(m.attachment.name)}">📄 ${escapeHtml(m.attachment.name)}</a>` : ""}
-    </div>
-  `).join("");
+  const t = dmThreads[activeThread] || dmThreads.ai;
+  const actor = currentActorKey();
+  const isAdminOfPrivateGroup = t.type === "GROUP" && t.privacy === "private" && t.ownerKey === actor;
+  document.getElementById("adminAddMemberBox").style.display = isAdminOfPrivateGroup ? "flex" : "none";
+  document.getElementById("chatHeader").textContent = `${t.title} (${t.type === "GROUP" ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
+  document.getElementById("groupMembersInfo").textContent = t.type === "GROUP"
+    ? `Admin: @${t.ownerKey || "admin"} • Members: ${(t.members || []).length}`
+    : (t.subtitle || "");
+
+  const allowed = isMemberOfThread(t);
+  document.getElementById("chatForm").style.display = allowed ? "flex" : "none";
+  document.getElementById("chatMessages").innerHTML = !allowed
+    ? `<div class="card" style="text-align:center">Click <strong>Join</strong> on this public group to participate.</div>`
+    : t.messages.map(m => `
+        <div class="msg ${m.me?'me':''}">
+          <strong>${escapeHtml(m.sender)}</strong>
+          ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
+          ${m.voice?.dataUrl ? `<audio class="msg-audio" controls src="${escapeHtml(m.voice.dataUrl)}"></audio>` : ""}
+          ${m.attachment?.isImg ? `<img class="msg-img" src="${escapeHtml(m.attachment.dataUrl)}" alt="${escapeHtml(m.attachment.name)}"/>` : ""}
+          ${m.attachment && !m.attachment.isImg ? `<a class="msg-file" href="${escapeHtml(m.attachment.dataUrl)}" download="${escapeHtml(m.attachment.name)}">📄 ${escapeHtml(m.attachment.name)}</a>` : ""}
+        </div>
+      `).join("");
 }
 
 document.getElementById("chatForm").onsubmit = (e) => {
   e.preventDefault();
+  const t = dmThreads[activeThread];
+  if (!isMemberOfThread(t)) return;
   const txt = chatInput.value.trim();
   if (!txt && !pendingChatAttachment && !pendingVoiceNote) return;
   const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  dmThreads[activeThread].messages.push({
-    sender: meName, text: txt, attachment: pendingChatAttachment, voice: pendingVoiceNote, me: true
-  });
-  if (activeThread === "ai") {
-    dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Check common GND, 3.3V stability, and serial baud rate.", me: false });
-  }
-  pushNotification(`Message sent in ${dmThreads[activeThread].title}.`);
-  clearPendingMedia();
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  chatInput.value = "";
-  renderChat();
+  t.messages.push({ sender: meName, text: txt, attachment: pendingChatAttachment, voice: pendingVoiceNote, me: true });
+  if (activeThread === "ai") dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Check common GND, 3.3V stability, and serial baud rate.", me: false });
+  pushNotification(`Message sent in ${t.title}.`);
+  clearPendingMedia(); localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads)); chatInput.value = ""; renderChat();
 };
 
 (async () => {
   currentUser = JSON.parse(localStorage.getItem("eloxa_local_user") || "null");
-  syncAuthUI();
-  renderTags();
-  renderDmList();
-  renderChat();
-  renderNotifications();
+  syncAuthUI(); renderTags(); renderDmList(); renderChat(); renderNotifications();
   await loadPosts();
   if (new URLSearchParams(location.search).get("u")) switchView("profile");
 })();
