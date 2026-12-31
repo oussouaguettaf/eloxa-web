@@ -1,5 +1,6 @@
+
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="en" dir="ltr" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -134,7 +135,6 @@
       <div id="topbarControls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
         <button class="btn" id="toggleDemoBtn">Hide Demo Posts</button>
         <button class="btn" id="themeBtn">☀️</button>
-        <button class="btn" id="langBtn">EN</button>
         <span id="userPill" style="font-size:13px;color:var(--muted)"></span>
         <button class="btn" id="authBtn">Sign in</button>
       </div>
@@ -649,10 +649,6 @@ document.querySelectorAll(".nav-btn").forEach(btn => { btn.onclick = () => switc
 document.getElementById("themeBtn").onclick = () => {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next); document.getElementById("themeBtn").textContent = next === "dark" ? "☀️" : "🌙";
-};
-document.getElementById("langBtn").onclick = () => {
-  const isAr = document.documentElement.dir === "rtl";
-  document.documentElement.dir = isAr ? "ltr" : "rtl"; document.getElementById("langBtn").textContent = isAr ? "AR" : "EN";
 };
 
 const authModal = document.getElementById("authModal");
