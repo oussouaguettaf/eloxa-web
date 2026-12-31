@@ -1,1336 +1,463 @@
-
 <!DOCTYPE html>
-<html lang="en" dir="ltr" data-theme="dark">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Eloxa — Electronics & CS Maker Community</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2322c55e'/%3E%3Cstop offset='100%25' stop-color='%233b82f6'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='512' height='512' rx='112' fill='url(%23g)'/%3E%3Ctext x='256' y='345' text-anchor='middle' font-family='system-ui,sans-serif' font-size='300' font-weight='800' fill='%23051018'%3EE%3C/text%3E%3C/svg%3E" />
-  <link rel="apple-touch-icon" href="icon-512.png" />
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0d1424" />
-  <meta name="description" content="Eloxa Electronics & CS Maker Community — Arduino, ESP32, C++ projects, electronics groups, and maker discussions." />
-  <meta name="keywords" content="Eloxa, Eloxa Electronics, CS Maker Community, Arduino, ESP32, C++, electronics" />
-  <link rel="canonical" href="https://oussouaguettaf.github.io/eloxa-web/" />
-  <meta property="og:title" content="Eloxa — Electronics & CS Maker Community" />
-  <meta property="og:description" content="Eloxa Electronics & CS Maker Community for Arduino, ESP32, C++ projects, and group chats." />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://oussouaguettaf.github.io/eloxa-web/" />
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <title>Eloxa — Electronics &amp; Eloxa AI</title>
   <style>
     :root {
-      --bg: #070b14; --panel: #0d1424; --panel-2: #141f36;
-      --border: #1e2d4a; --text: #eef4ff; --muted: #8fa3c7;
-      --accent: #22c55e; --accent-2: #3b82f6; --danger: #ef4444;
+      --bg: #070d19;
+      --panel: #0d1526;
+      --card: #162238;
+      --border: #253654;
+      --text: #e6eefc;
+      --muted: #8fa3c4;
+      --accent: #22c55e;
+      --accent-ink: #042812;
+      --user: #1d4ed8;
+      --code-bg: #030711;
     }
-    [data-theme="light"] {
-      --bg: #f1f5f9; --panel: #ffffff; --panel-2: #f8fafc;
-      --border: #cbd5e1; --text: #0f172a; --muted: #475569;
-    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
-    .app { display: flex; min-height: 100vh; }
-    .sidebar {
-      width: 240px; background: var(--panel); border-inline-end: 1px solid var(--border);
-      padding: 18px 14px; display: flex; flex-direction: column; gap: 10px;
-      position: sticky; top: 0; height: 100vh;
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    .brand { display: flex; align-items: center; gap: 10px; padding: 6px 8px; }
-    .brand-logo {
-      width: 36px; height: 36px; border-radius: 10px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      display: grid; place-items: center; font-weight: 800; color: #051018;
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 14px 40px;
     }
-    .nav-btn {
-      width: 100%; border: 0; background: transparent; color: var(--muted);
-      padding: 11px 12px; border-radius: 10px; cursor: pointer;
-      display: flex; align-items: center; justify-content: space-between; font-size: 14px;
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 16px;
     }
-    .nav-btn:hover, .nav-btn.active { background: var(--panel-2); color: var(--text); }
-    .badge { background: var(--panel-2); border: 1px solid var(--border); padding: 2px 8px; border-radius: 999px; font-size: 12px; }
+
+    .top h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .top p {
+      margin: 4px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
     .btn {
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
-      padding: 9px 14px; border-radius: 10px; cursor: pointer; font-weight: 600; font-size: 13px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 8px 13px;
+      border-radius: 9px;
+      font-size: 13px;
+      cursor: pointer;
     }
-    .btn-primary { background: var(--accent); color: #04130a; border-color: transparent; }
-    .btn-danger { background: rgba(239,68,68,.14); color: #fca5a5; border-color: rgba(239,68,68,.4); }
-    .btn-rec { background: rgba(239,68,68,.22); color: #fecaca; border-color: var(--danger); }
-    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-    .topbar {
-      position: sticky; top: 0; z-index: 10; background: var(--panel);
-      border-bottom: 1px solid var(--border); padding: 12px 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    .btn:hover { border-color: #466396; }
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+      border: 0;
+      font-weight: 700;
     }
-    .sync-pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
-    .content { max-width: 980px; width: 100%; margin: 0 auto; padding: 20px; }
-    .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .tag { border: 1px solid var(--border); background: var(--panel); color: var(--muted); padding: 6px 12px; border-radius: 999px; cursor: pointer; font-size: 13px; }
-    .tag.active { background: var(--accent-2); color: #fff; border-color: transparent; }
-    .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
-    .post-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-    .author { display: flex; align-items: center; gap: 10px; }
-    .avatar-sm { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--accent-2); color: #fff; display: grid; place-items: center; font-weight: 700; flex-shrink: 0; }
-    pre { background: #050912; color: #dbeafe; padding: 12px; border-radius: 10px; overflow-x: auto; font-size: 12.5px; border: 1px solid var(--border); direction: ltr; text-align: left; }
-    .post-img { width: 100%; max-height: 420px; object-fit: cover; border-radius: 12px; margin-top: 10px; border: 1px solid var(--border); }
-    .actions { display: flex; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
-    .comments { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
-    .comment { background: var(--panel-2); padding: 8px 12px; border-radius: 10px; font-size: 13px; }
-    input, textarea, select { width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-family: inherit; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .profile-top { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
-    .avatar-wrap { position: relative; width: 92px; height: 92px; flex-shrink: 0; }
-    .avatar-lg { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 2px solid var(--border); background: var(--panel-2); display: grid; place-items: center; font-size: 32px; font-weight: 800; overflow: hidden; }
-    .avatar-plus {
-      position: absolute; bottom: 0; inset-inline-end: 0; width: 28px; height: 28px;
-      border-radius: 50%; border: 2px solid var(--panel); background: var(--text); color: var(--bg);
-      display: grid; place-items: center; cursor: pointer; font-weight: 800; font-size: 16px;
+    .chat-shell {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
     }
-    .stats { display: flex; gap: 24px; margin-top: 8px; }
-    .stat strong { display: block; font-size: 18px; }
-    .stat span { color: var(--muted); font-size: 13px; }
-    .profile-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-    .profile-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
-    .profile-tile {
-      aspect-ratio: 1 / 1; background: var(--panel-2); border: 1px solid var(--border);
-      border-radius: 10px; overflow: hidden; display: flex; flex-direction: column;
-      justify-content: space-between; padding: 10px; cursor: pointer; position: relative;
+
+    .quick-prompts {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      background: #0a1120;
     }
-    .profile-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-    .profile-tile .tile-label { position: relative; z-index: 2; background: rgba(7,11,20,.72); padding: 4px 8px; border-radius: 8px; font-size: 12px; }
 
-    .chat-layout { display: grid; grid-template-columns: 315px 1fr; gap: 14px; min-height: 520px; }
-    .chat-item { padding: 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); cursor: pointer; margin-bottom: 8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .chat-item.active { border-color: var(--accent); }
-    .chat-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
-    .msg { padding: 10px 12px; border-radius: 12px; max-width: 78%; margin-bottom: 8px; background: var(--panel-2); border: 1px solid var(--border); }
-    .msg.me { margin-inline-start: auto; background: #1d4ed8; color: #fff; border-color: transparent; }
-    .msg-img { max-width: 240px; max-height: 220px; border-radius: 8px; margin-top: 6px; display: block; object-fit: cover; }
-    .msg-file { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.22); color: inherit; text-decoration: none; font-size: 12.5px; }
-    .msg-audio { width: 240px; max-width: 100%; margin-top: 6px; display: block; }
-    .group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
-    .thread-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-    .requests-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
-    .request-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .request-row:last-child { border-bottom: 0; }
-    .ai-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .chip:hover { border-color: var(--accent); }
 
-    .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
-    .modal-backdrop.open { display: grid; }
-    .modal { width: 100%; max-width: 560px; background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
-    @media (max-width: 820px) {
-      .sidebar { display: none; }
-      .chat-layout, .grid-2 { grid-template-columns: 1fr; }
-      .profile-grid { grid-template-columns: repeat(2, 1fr); }
+    .messages {
+      height: 480px;
+      overflow-y: auto;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 12px 15px;
+      border-radius: 14px;
+      line-height: 1.7;
+      font-size: 14px;
+      word-break: break-word;
+    }
+
+    .msg.user {
+      align-self: flex-start;
+      background: var(--user);
+      color: #fff;
+    }
+
+    .msg.assistant {
+      align-self: flex-end;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    .msg-role {
+      font-size: 11px;
+      opacity: 0.75;
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+
+    .code-box {
+      position: relative;
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin: 10px 0;
+      direction: ltr;
+      text-align: left;
+      overflow: hidden;
+    }
+
+    .code-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 10px;
+      background: #0b1324;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .copy-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .code-box pre {
+      margin: 0;
+      padding: 12px;
+      overflow-x: auto;
+      font-size: 13px;
+    }
+
+    .composer {
+      display: flex;
+      gap: 8px;
+      padding: 14px 16px;
+      border-top: 1px solid var(--border);
+      background: #0a1120;
+      align-items: flex-end;
+    }
+
+    .composer textarea {
+      flex: 1;
+      resize: none;
+      min-height: 46px;
+      max-height: 150px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+    }
+    .composer textarea:focus { border-color: var(--accent); }
+
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+    }
+
+    .key-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .key-row input {
+      width: 220px;
+      padding: 5px 8px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--text);
+      font-size: 12px;
+      direction: ltr;
     }
   </style>
 </head>
 <body>
-<div class="app">
-  <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-logo">E</div>
-      <div><div style="font-weight:800">Eloxa</div><div style="font-size:11px;color:var(--muted)">Electronics & CS Hub</div></div>
-    </div>
-    <button class="nav-btn active" data-view="feed"><span>Feed</span><span class="badge" id="postsCount">0</span></button>
-    <button class="nav-btn" data-view="bookmarks"><span>Bookmarks</span><span class="badge" id="bmCount">0</span></button>
-    <button class="nav-btn" data-view="messages"><span>Messages & Groups</span><span class="badge">DM</span></button>
-    <button class="nav-btn" data-view="notifications"><span>Notifications</span><span class="badge" id="notifCount">0</span></button>
-    <button class="nav-btn" data-view="profile"><span>Profile</span></button>
-    <div style="margin-top:auto"><button class="btn btn-primary" style="width:100%" id="openPublishBtn">+ Publish Project</button></div>
-  </aside>
-
-  <div class="main">
-    <header class="topbar">
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong id="viewTitle">Projects & Posts Feed</strong>
-        <span class="sync-pill" id="syncStatus">Checking Cloud Sync...</span>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Eloxa AI</h1>
+        <p>مساعد تفاعلي للإلكترونيات، Arduino، ESP32، والبرمجة</p>
       </div>
-      <div id="topbarControls" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <button class="btn" id="toggleDemoBtn">Hide Demo Posts</button>
-        <button class="btn btn-primary" id="installAppBtn" type="button" style="display:none">Install App</button>
-        <button class="btn" id="themeBtn">☀️</button>
-        <span id="userPill" style="font-size:13px;color:var(--muted)"></span>
-        <button class="btn" id="authBtn">Sign in</button>
-      </div>
-    </header>
-
-    <main class="content">
-      <section id="view-feed">
-        <div class="tags" id="tagBar"></div>
-        <div id="feedList"></div>
-      </section>
-
-      <section id="view-bookmarks" style="display:none"><div id="bookmarksList"></div></section>
-
-      <section id="view-messages" style="display:none">
-        <div class="chat-layout">
-          <div class="card">
-            <div style="display:flex;gap:6px;margin-bottom:8px">
-              <input id="newDmInput" placeholder="DM user or email..." />
-              <button class="btn" id="addDmBtn" type="button">DM</button>
-            </div>
-            <div style="margin-bottom:8px">
-              <input id="groupSearchInput" placeholder="Search private group by name..." />
-            </div>
-            <div style="display:flex;gap:6px;margin-bottom:12px">
-              <button class="btn btn-primary" style="width:100%" id="openGroupModalBtn" type="button">+ Create Group (Private / Public)</button>
-            </div>
-            <div id="dmList"></div>
-          </div>
-          <div class="card" style="display:flex;flex-direction:column;gap:10px">
-            <div class="group-bar">
-              <div>
-                <div id="chatHeader" style="font-weight:700">Eloxa AI</div>
-                <div id="groupMembersInfo" style="font-size:12px;color:var(--muted)"></div>
-              </div>
-              <div class="thread-actions">
-                <div id="adminAddMemberBox" style="display:none;gap:6px;align-items:center">
-                  <input id="addMemberInput" placeholder="Add member handle/email..." style="width:170px" />
-                  <button class="btn btn-primary" id="addMemberBtn" type="button">+ Add Member</button>
-                </div>
-                <button class="btn btn-primary" id="requestJoinBtn" type="button" style="display:none">Request to Join</button>
-                <button class="btn" id="leaveGroupBtn" type="button" style="display:none">Leave Group</button>
-                <button class="btn btn-danger" id="deleteGroupBtn" type="button" style="display:none">Delete Group</button>
-                <button class="btn btn-danger" id="deleteDmBtn" type="button" style="display:none">Delete DM</button>
-              </div>
-            </div>
-            <div id="joinRequestsBox" class="requests-box" style="display:none"></div>
-            <div id="groupMembersBox" class="requests-box" style="display:none"></div>
-            <div id="aiPromptsBox" class="ai-prompts" style="display:none"></div>
-            <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
-            <div id="chatAttachPreview" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
-            <form id="chatForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <button class="btn" id="chatAttachBtn" type="button" title="Attach image or file">📎</button>
-              <button class="btn" id="voiceRecordBtn" type="button" title="Record voice note">🎙️ Voice</button>
-              <input type="file" id="chatFileInput" style="display:none" />
-              <input id="chatInput" placeholder="Send a message or ask Eloxa AI..." style="flex:1;min-width:180px" />
-              <button class="btn btn-primary" type="submit">Send</button>
-            </form>
-          </div>
-        </div>
-      </section>
-
-      <section id="view-notifications" style="display:none">
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <h3 style="margin:0">Notifications</h3>
-            <button class="btn" id="clearNotifsBtn" type="button">Clear all</button>
-          </div>
-          <div id="notifList"></div>
-        </div>
-      </section>
-
-      <section id="view-profile" style="display:none">
-        <div class="card">
-          <div class="profile-top">
-            <div class="avatar-wrap">
-              <div id="profileAvatarBox" class="avatar-lg">E</div>
-              <button type="button" class="avatar-plus" id="avatarPlusBtn" title="Change avatar">+</button>
-              <input type="file" id="avatarFile" accept="image/*" style="display:none" />
-            </div>
-            <div style="flex:1;min-width:220px">
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <h2 id="profileHandle" style="margin:0">ouxa09</h2>
-                <span class="badge" id="profileDisplayName">Maker</span>
-              </div>
-              <div class="stats">
-                <div class="stat"><strong id="statPosts">0</strong><span>posts</span></div>
-                <div class="stat"><strong id="statFollowers">0</strong><span>followers</span></div>
-                <div class="stat"><strong id="statFollowing">0</strong><span>following</span></div>
-              </div>
-              <p id="profileBioText" style="margin:8px 0 0;color:var(--muted);font-size:14px">Electronics, Arduino & ESP32 builder.</p>
-            </div>
-          </div>
-
-          <div class="profile-actions">
-            <button class="btn btn-primary" id="followProfileBtn" type="button">Follow</button>
-            <button class="btn" id="toggleEditProfileBtn" type="button">Edit profile</button>
-            <button class="btn" id="shareProfileBtn" type="button">Share profile</button>
-            <button class="btn" id="profilePublishBtn" type="button">+ Create post</button>
-          </div>
-
-          <div id="editProfileBox" style="display:none;margin-top:14px;padding-top:14px;border-top:1px solid var(--border)">
-            <div class="grid-2" style="margin-bottom:10px">
-              <div><label>Handle</label><input id="profHandleInput" placeholder="ouxa09" /></div>
-              <div><label>Display Name</label><input id="profNameInput" placeholder="Ouxa" /></div>
-            </div>
-            <div style="margin-bottom:10px"><label>Bio</label><textarea id="profBioInput" rows="2"></textarea></div>
-            <button class="btn btn-primary" id="saveProfileBtn" type="button">Save changes</button>
-          </div>
-
-          <div class="profile-grid" id="profilePostsGrid"></div>
-        </div>
-      </section>
-    </main>
-  </div>
-</div>
-
-<!-- Group Modal -->
-<div class="modal-backdrop" id="groupModal">
-  <div class="modal">
-    <h3>Create Group Chat</h3>
-    <form id="groupForm" style="display:flex;flex-direction:column;gap:10px">
-      <input id="groupNameInput" placeholder="Group name (e.g. Robotics Team)" required />
-      <select id="groupPrivacySelect">
-        <option value="private">Private (Join request + Admin approval)</option>
-        <option value="public">Public (Anyone can join)</option>
-      </select>
-      <input id="groupInitialMembers" placeholder="Initial members (optional, comma-separated)" />
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button type="button" class="btn" id="closeGroupModal">Cancel</button>
-        <button type="submit" class="btn btn-primary">Create Group</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Auth Modal -->
-<div class="modal-backdrop" id="authModal">
-  <div class="modal">
-    <h3>Sign in / Sign up</h3>
-    <div style="display:flex;flex-direction:column;gap:10px">
-      <input id="authEmail" type="email" placeholder="Email" />
-      <input id="authPassword" type="password" placeholder="Password (min 6)" />
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button class="btn" id="closeAuth">Cancel</button>
-        <button class="btn" id="signUpBtn">Sign up</button>
-        <button class="btn btn-primary" id="signInBtn">Sign in</button>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Publish / Edit Modal -->
-<div class="modal-backdrop" id="publishModal">
-  <div class="modal">
-    <h3 id="publishModalTitle">Publish Project / Post</h3>
-    <form id="publishForm" style="display:flex;flex-direction:column;gap:10px">
-      <input id="postTitle" placeholder="Title" required />
-      <select id="postTag">
-        <option value="#Arduino">#Arduino</option><option value="#ESP32">#ESP32</option>
-        <option value="#C++">#C++</option><option value="#Electronics">#Electronics</option><option value="#CS">#CS</option>
-      </select>
-      <textarea id="postBody" rows="3" placeholder="Description..." required></textarea>
-      <textarea id="postCode" rows="4" placeholder="Optional code snippet..."></textarea>
-      <div id="postImageRow"><input type="file" id="postImage" accept="image/*" /></div>
-      <div style="display:flex;gap:8px;justify-content:flex-end">
-        <button type="button" class="btn" id="closePublish">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="publishSubmitBtn">Publish</button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<script>
-const SUPABASE_URL = "https://hemhlqulqecvjekpiaxj.supabase.co";
-const SUPABASE_KEY = "sb_publishable_F045p3kJ-HHoSUE97kxyug_mM6c36XE";
-const ELOXA_AI_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/eloxa-ai`;
-const ADMIN_EMAILS = ["ouss012109@gmail.com"];
-
-const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  global: { headers: { apikey: SUPABASE_KEY } }
-});
-
-const DEMO_POSTS = [
-  {
-    id: "demo-1", isDemo: true, authorKey: "yacine",
-    created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    authorName: "Yacine K.", avatarUrl: "", tag: "#Arduino",
-    title: "Automated Color-Sorting Conveyor with TCS3200 & Arduino",
-    text: "Built a compact conveyor belt prototype that detects Red, Green, and Blue cubes using a TCS3200 sensor and diverts them with SG90 servos.",
-    code: `digitalWrite(S2, LOW);\ndigitalWrite(S3, LOW);\nint redFreq = pulseIn(sensorOut, LOW);\nif (redFreq < 45) gateServo.write(30);`,
-    imageUrl: ""
-  },
-  {
-    id: "demo-2", isDemo: true, authorKey: "sara",
-    created_at: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-    authorName: "Sara B.", avatarUrl: "", tag: "#ESP32",
-    title: "ESP32 Brownout Fix on Sensor Nodes",
-    text: "Added a 100nF ceramic capacitor near 3.3V and separated servo power rails to stop random reboots during Wi-Fi bursts.",
-    code: `WiFi.setSleep(false);\nSerial.begin(115200);`,
-    imageUrl: ""
-  }
-];
-
-const TAGS = ["All", "#Arduino", "#ESP32", "#C++", "#Electronics", "#CS"];
-let activeTag = "All", currentUser = null, dbPosts = [], posts = [];
-let hideDemo = localStorage.getItem("eloxa_hide_demo") === "1";
-let cloudConnected = false;
-let editingPostId = null;
-let groupSearchQuery = "";
-let groupRealtimeChannel = null;
-
-let bookmarks = JSON.parse(localStorage.getItem("eloxa_bm") || "[]");
-let likes = JSON.parse(localStorage.getItem("eloxa_likes") || "[]");
-let commentsMap = JSON.parse(localStorage.getItem("eloxa_comments") || "{}");
-let localPosts = JSON.parse(localStorage.getItem("eloxa_local_posts") || "[]");
-let deletedIds = JSON.parse(localStorage.getItem("eloxa_deleted_posts") || "[]");
-let notifications = JSON.parse(localStorage.getItem("eloxa_notifications") || "[]");
-
-let profileData = JSON.parse(localStorage.getItem("eloxa_profile") || JSON.stringify({
-  handle: "ouxa09", name: "Ouxa", bio: "Electronics, Arduino & ESP32 builder.", avatarUrl: ""
-}));
-
-let socialGraph = JSON.parse(localStorage.getItem("eloxa_social") || JSON.stringify({
-  following: [],
-  followersByUser: {}
-}));
-
-let dmThreads = JSON.parse(localStorage.getItem("eloxa_dm_threads") || JSON.stringify({
-  ai: { title: "Eloxa AI", type: "AI", subtitle: "Electronics, ESP32 & C++ assistant", messages: [{ sender: "Eloxa AI", text: "Ask me about Arduino wiring, ESP32 brownouts, TCS3200 calibration, or C++ bugs.", me: false }] },
-  yacine: { title: "Yacine K.", type: "DM", subtitle: "Direct message", messages: [] },
-  sara: { title: "Sara B.", type: "DM", subtitle: "Direct message", messages: [] }
-}));
-let activeThread = "ai";
-let pendingChatAttachment = null;
-let pendingVoiceNote = null;
-let mediaRecorder = null;
-let audioChunks = [];
-let recStartTime = 0;
-
-const escapeHtml = (s) => String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
-const normalizeKey = (s) => String(s || "").trim().toLowerCase();
-const fileToDataUrl = (file) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
-
-function currentActorKey() { return normalizeKey(currentUser?.email || profileData.handle || "ouxa09"); }
-function canControlDemo() {
-  const email = normalizeKey(currentUser?.email || "");
-  return ADMIN_EMAILS.map(normalizeKey).includes(email);
-}
-function getGroupAdmins(t) {
-  const list = Array.isArray(t?.admins) ? t.admins : [];
-  return Array.from(new Set([normalizeKey(t?.ownerKey), ...list.map(normalizeKey)].filter(Boolean)));
-}
-function isGroupAdmin(t) {
-  if (!t || t.type !== "GROUP") return false;
-  return getGroupAdmins(t).includes(currentActorKey());
-}
-
-function pushNotification(text) {
-  notifications.unshift({ id: "n_" + Date.now(), text, time: new Date().toLocaleTimeString() });
-  notifications = notifications.slice(0, 50);
-  localStorage.setItem("eloxa_notifications", JSON.stringify(notifications));
-  renderNotifications();
-}
-function renderNotifications() {
-  document.getElementById("notifCount").textContent = notifications.length;
-  const box = document.getElementById("notifList");
-  if (!box) return;
-  box.innerHTML = notifications.length
-    ? notifications.map(n => `<div class="notif-item"><span>${escapeHtml(n.text)}</span><span style="font-size:12px;color:var(--muted)">${escapeHtml(n.time)}</span></div>`).join("")
-    : `<div style="color:var(--muted)">No notifications yet.</div>`;
-}
-document.getElementById("clearNotifsBtn").onclick = () => {
-  notifications = []; localStorage.setItem("eloxa_notifications", "[]"); renderNotifications();
-};
-
-async function compressImage(file, maxSize = 420) {
-  const dataUrl = await fileToDataUrl(file);
-  return new Promise((resolve) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
-      const canvas = document.createElement("canvas");
-      canvas.width = Math.max(1, Math.round(img.width * scale));
-      canvas.height = Math.max(1, Math.round(img.height * scale));
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      resolve(canvas.toDataURL("image/jpeg", 0.82));
-    };
-    img.onerror = () => resolve(dataUrl);
-    img.src = dataUrl;
-  });
-}
-
-function updateDemoButton() {
-  const btn = document.getElementById("toggleDemoBtn");
-  const email = normalizeKey(currentUser?.email || "");
-  btn.style.display = (!email || canControlDemo()) ? "inline-flex" : "none";
-  btn.textContent = hideDemo ? "Show Demo Posts" : "Hide Demo Posts";
-}
-
-async function syncDemoSettingToCloud(val) {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?on_conflict=key`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json", "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`, "Prefer": "resolution=merge-duplicates"
-      },
-      body: JSON.stringify([{ key: "hide_demo_posts", value: val ? "1" : "0" }])
-    });
-    if (res.ok) cloudConnected = true;
-  } catch {}
-}
-
-async function loadDemoSettingFromCloud() {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/app_settings?key=eq.hide_demo_posts&select=value`, {
-      headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
-    });
-    if (res.ok) {
-      cloudConnected = true;
-      const rows = await res.json();
-      if (rows?.[0]?.value !== undefined) {
-        hideDemo = rows[0].value === "1";
-        localStorage.setItem("eloxa_hide_demo", hideDemo ? "1" : "0");
-      }
-    }
-  } catch {}
-}
-
-document.getElementById("toggleDemoBtn").onclick = async () => {
-  hideDemo = !hideDemo;
-  localStorage.setItem("eloxa_hide_demo", hideDemo ? "1" : "0");
-  await syncDemoSettingToCloud(hideDemo);
-  updateDemoButton(); mergeAndRenderPosts();
-};
-
-function renderTags() {
-  document.getElementById("tagBar").innerHTML = TAGS.map(t => `<button class="tag ${t===activeTag?'active':''}" onclick="setTag('${t}')">${t}</button>`).join("");
-}
-window.setTag = (t) => { activeTag = t; renderTags(); renderFeed(); };
-
-function mergeAndRenderPosts() {
-  const byId = new Map();
-  [...dbPosts, ...localPosts].forEach(p => { if (!deletedIds.includes(String(p.id))) byId.set(String(p.id), p); });
-  if (!hideDemo) DEMO_POSTS.forEach(p => { if (!byId.has(p.id) && !deletedIds.includes(p.id)) byId.set(p.id, p); });
-  posts = Array.from(byId.values()).sort((a,b) => new Date(b.created_at || 0) - new Date(a.created_at || 0));
-  document.getElementById("postsCount").textContent = posts.length;
-  document.getElementById("bmCount").textContent = bookmarks.length;
-  renderFeed(); renderBookmarks(); renderProfile();
-}
-
-async function loadPosts() {
-  await loadDemoSettingFromCloud();
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/posts?select=*&order=created_at.desc`, {
-      headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
-    });
-    if (res.ok) {
-      cloudConnected = true;
-      const data = await res.json();
-      dbPosts = (data || []).map(p => {
-        let parsed = {};
-        try { parsed = JSON.parse(p.body || "{}"); } catch {}
-        return {
-          ...p, isDemo: false,
-          authorKey: normalizeKey(parsed.authorKey || p.author_id || ""),
-          text: parsed.text || p.body || "", code: parsed.code || "",
-          imageUrl: parsed.imageUrl || "", avatarUrl: parsed.avatarUrl || "",
-          tag: parsed.tag || "#Arduino", authorName: parsed.authorName || "Maker"
-        };
-      });
-    }
-  } catch {}
-  document.getElementById("syncStatus").textContent = cloudConnected ? "Cloud Sync: Connected" : "Cloud Sync: Local Fallback";
-  updateDemoButton(); mergeAndRenderPosts();
-}
-
-window.deletePost = async (id) => {
-  const sid = String(id);
-  if (!confirm("Delete this post?")) return;
-  if (!deletedIds.includes(sid)) { deletedIds.push(sid); localStorage.setItem("eloxa_deleted_posts", JSON.stringify(deletedIds)); }
-  localPosts = localPosts.filter(p => String(p.id) !== sid);
-  localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
-  try {
-    await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(sid)}`, {
-      method: "DELETE", headers: { "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` }
-    });
-  } catch {}
-  pushNotification("You deleted a post."); mergeAndRenderPosts();
-};
-
-window.openEditPost = (id) => {
-  const p = posts.find(x => String(x.id) === String(id));
-  if (!p || p.isDemo) return;
-  editingPostId = String(p.id);
-  document.getElementById("publishModalTitle").textContent = "Edit Post";
-  document.getElementById("publishSubmitBtn").textContent = "Save Changes";
-  document.getElementById("postImageRow").style.display = "none";
-  postTitle.value = p.title || ""; postTag.value = p.tag || "#Arduino"; postBody.value = p.text || ""; postCode.value = p.code || "";
-  publishModal.classList.add("open");
-};
-
-function postCardHTML(p) {
-  const liked = likes.includes(p.id), saved = bookmarks.includes(p.id), list = commentsMap[p.id] || [];
-  const canModify = !p.isDemo;
-  return `
-    <article class="card">
-      <div class="post-head">
-        <div class="author">
-          ${p.avatarUrl ? `<img class="avatar-sm" src="${escapeHtml(p.avatarUrl)}"/>` : `<div class="avatar-sm">${escapeHtml((p.authorName||"E")[0])}</div>`}
-          <div>
-            <div style="font-weight:700">${escapeHtml(p.authorName)} ${p.isDemo ? '<span class="badge">Demo</span>' : ''}</div>
-            <div style="font-size:12px;color:var(--muted)">${new Date(p.created_at || Date.now()).toLocaleString()}</div>
-          </div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn" onclick="toggleBookmark('${p.id}')">${saved ? "Saved" : "Save"}</button>
-          ${canModify ? `<button class="btn" onclick="openEditPost('${p.id}')">Edit</button>` : ""}
-          ${canModify ? `<button class="btn btn-danger" onclick="deletePost('${p.id}')">Delete</button>` : ""}
-        </div>
-      </div>
-      <h3 style="margin:12px 0 6px">${escapeHtml(p.title)}</h3>
-      <p style="margin:0;color:var(--muted)">${escapeHtml(p.text)}</p>
-      <div style="margin-top:8px"><span class="tag active">${escapeHtml(p.tag)}</span></div>
-      ${p.code ? `<pre><code>${escapeHtml(p.code)}</code></pre>` : ""}
-      ${p.imageUrl ? `<img class="post-img" src="${escapeHtml(p.imageUrl)}" alt="post image"/>` : ""}
       <div class="actions">
-        <button class="btn" onclick="toggleLike('${p.id}')">${liked ? "❤️" : "🤍"} Like (${liked ? 1 : 0})</button>
-        <button class="btn" onclick="focusComment('${p.id}')">💬 Comments (${list.length})</button>
+        <button id="clearBtn" class="btn" type="button">مسح المحادثة</button>
       </div>
-      <div class="comments">
-        ${list.map(c => `<div class="comment"><strong>${escapeHtml(c.user)}:</strong> ${escapeHtml(c.text)}</div>`).join("")}
-        <form onsubmit="addComment(event, '${p.id}')" style="display:flex;gap:8px">
-          <input id="cinput-${p.id}" placeholder="Write a comment..." required />
-          <button class="btn" type="submit">Post</button>
-        </form>
+    </div>
+
+    <div class="chat-shell">
+      <div class="quick-prompts">
+        <button class="chip" type="button" data-q="أهلاً، عرفني بنفسك باختصار">ترحيب</button>
+        <button class="chip" type="button" data-q="وش الفرق بين 3.3V و5V في ESP32؟">3.3V vs 5V</button>
+        <button class="chip" type="button" data-q="اعطيني كود Arduino لتشغيل LED مع زر">كود LED + زر</button>
+        <button class="chip" type="button" data-q="كيفاش نربط حساس TCS3200 مع Arduino؟">ربط TCS3200</button>
       </div>
-    </article>`;
-}
 
-function renderFeed() {
-  const list = posts.filter(p => activeTag === "All" || p.tag === activeTag);
-  document.getElementById("feedList").innerHTML = list.length ? list.map(postCardHTML).join("") : `<div class="card">No posts yet.</div>`;
-}
-function renderBookmarks() {
-  const list = posts.filter(p => bookmarks.includes(p.id));
-  document.getElementById("bookmarksList").innerHTML = list.length ? list.map(postCardHTML).join("") : `<div class="card">No bookmarks yet.</div>`;
-}
+      <div id="messages" class="messages"></div>
 
-function renderProfile() {
-  const urlParams = new URLSearchParams(location.search);
-  const myHandle = normalizeKey(profileData.handle || "ouxa09");
-  const viewedHandle = normalizeKey(urlParams.get("u") || myHandle);
-  const isOwnProfile = viewedHandle === myHandle;
+      <form id="chatForm" class="composer">
+        <textarea id="promptInput" placeholder="اكتب سؤالك هنا... (Enter للإرسال)" required></textarea>
+        <button id="sendBtn" class="btn btn-primary" type="submit">إرسال</button>
+      </form>
 
-  const mine = posts.filter(p => !p.isDemo && (p.authorKey === currentActorKey() || p.authorKey === viewedHandle));
-  document.getElementById("profileHandle").textContent = viewedHandle;
-  document.getElementById("profileDisplayName").textContent = profileData.name || "Maker";
-  document.getElementById("profileBioText").textContent = profileData.bio || "";
-  document.getElementById("statPosts").textContent = mine.length;
+      <div class="status-bar">
+        <span id="statusText">جاهز</span>
+        <div class="key-row">
+          <label for="anonKeyInput">Anon Key (إذا لزم):</label>
+          <input id="anonKeyInput" type="password" placeholder="اختياري" />
+        </div>
+      </div>
+    </div>
+  </div>
 
-  const followersCount = (socialGraph.followersByUser[viewedHandle] || []).length;
-  const followingCount = (socialGraph.following || []).length;
-  document.getElementById("statFollowers").textContent = followersCount;
-  document.getElementById("statFollowing").textContent = followingCount;
+  <script>
+    const ELOXA_AI_ENDPOINT = "https://hemhlqulqecvjekpiaxj.supabase.co/functions/v1/eloxa-ai";
+    const STORAGE_KEY = "eloxa_ai_history_v2";
+    const KEY_STORAGE = "eloxa_ai_anon_key_v2";
 
-  const followBtn = document.getElementById("followProfileBtn");
-  const isFollowing = (socialGraph.following || []).includes(viewedHandle);
-  followBtn.style.display = isOwnProfile ? "none" : "inline-flex";
-  followBtn.textContent = isFollowing ? "Following" : "Follow";
+    const messagesEl = document.getElementById("messages");
+    const formEl = document.getElementById("chatForm");
+    const inputEl = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusText = document.getElementById("statusText");
+    const anonKeyInput = document.getElementById("anonKeyInput");
 
-  const box = document.getElementById("profileAvatarBox");
-  box.innerHTML = profileData.avatarUrl
-    ? `<img src="${escapeHtml(profileData.avatarUrl)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
-    : (profileData.name || profileData.handle || "E")[0].toUpperCase();
+    let history = loadHistory();
 
-  document.getElementById("profilePostsGrid").innerHTML = mine.length
-    ? mine.map(p => `<div class="profile-tile" onclick="switchView('feed')">${p.imageUrl ? `<img src="${escapeHtml(p.imageUrl)}" alt=""/>` : ""}<div class="tile-label">${escapeHtml(p.title)}</div></div>`).join("")
-    : `<div class="card" style="grid-column:1/-1;text-align:center">Create your first post to show it here.</div>`;
-}
+    function loadHistory() {
+      try {
+        const raw = sessionStorage.getItem(STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(parsed) && parsed.length) return parsed.slice(-12);
+      } catch {}
+      return [{ role: "assistant", content: "أهلاً بك! اسألني أي سؤال في الإلكترونيات أو البرمجة." }];
+    }
 
-document.getElementById("followProfileBtn").onclick = () => {
-  const viewedHandle = normalizeKey(new URLSearchParams(location.search).get("u") || profileData.handle || "ouxa09");
-  const actor = currentActorKey();
-  const list = socialGraph.following || [];
-  const followers = socialGraph.followersByUser[viewedHandle] || [];
-  if (list.includes(viewedHandle)) {
-    socialGraph.following = list.filter(x => x !== viewedHandle);
-    socialGraph.followersByUser[viewedHandle] = followers.filter(x => x !== actor);
-    pushNotification(`You unfollowed @${viewedHandle}.`);
-  } else {
-    socialGraph.following = [...list, viewedHandle];
-    socialGraph.followersByUser[viewedHandle] = [...new Set([...followers, actor])];
-    pushNotification(`You followed @${viewedHandle}.`);
-  }
-  localStorage.setItem("eloxa_social", JSON.stringify(socialGraph)); renderProfile();
-};
+    function saveHistory() {
+      try {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-12)));
+      } catch {}
+    }
 
-window.toggleLike = (id) => {
-  const exists = likes.includes(id);
-  likes = exists ? likes.filter(x=>x!==id) : [...likes, id];
-  localStorage.setItem("eloxa_likes", JSON.stringify(likes));
-  if (!exists) pushNotification("You liked a post.");
-  renderFeed();
-};
-window.toggleBookmark = (id) => { bookmarks = bookmarks.includes(id) ? bookmarks.filter(x=>x!==id) : [...bookmarks, id]; localStorage.setItem("eloxa_bm", JSON.stringify(bookmarks)); document.getElementById("bmCount").textContent = bookmarks.length; renderFeed(); renderBookmarks(); };
-window.focusComment = (id) => document.getElementById("cinput-" + id)?.focus();
-window.addComment = (e, id) => {
-  e.preventDefault(); const inp = document.getElementById("cinput-" + id); if (!inp.value.trim()) return;
-  commentsMap[id] = [...(commentsMap[id] || []), { user: profileData.handle || "Maker", text: inp.value.trim() }];
-  localStorage.setItem("eloxa_comments", JSON.stringify(commentsMap)); pushNotification("New comment posted."); inp.value = ""; renderFeed();
-};
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
 
-function switchView(v) {
-  document.querySelectorAll(".nav-btn").forEach(b => b.classList.toggle("active", b.dataset.view === v));
-  ["feed","bookmarks","messages","notifications","profile"].forEach(id => document.getElementById("view-" + id).style.display = id === v ? "block" : "none");
-  const titles = { feed: "Projects & Posts Feed", bookmarks: "Bookmarks", messages: "Messages & Groups", notifications: "Notifications", profile: "Profile" };
-  document.getElementById("viewTitle").textContent = titles[v] || "Eloxa";
-  if (v === "profile") renderProfile();
-  if (v === "notifications") renderNotifications();
-}
-document.querySelectorAll(".nav-btn").forEach(btn => { btn.onclick = () => switchView(btn.dataset.view); });
-
-document.getElementById("themeBtn").onclick = () => {
-  const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  document.documentElement.setAttribute("data-theme", next); document.getElementById("themeBtn").textContent = next === "dark" ? "☀️" : "🌙";
-};
-
-const authModal = document.getElementById("authModal");
-document.getElementById("authBtn").onclick = async () => {
-  if (currentUser) { try { await sb.auth.signOut(); } catch {} currentUser = null; localStorage.removeItem("eloxa_local_user"); syncAuthUI(); return; }
-  authModal.classList.add("open");
-};
-document.getElementById("closeAuth").onclick = () => authModal.classList.remove("open");
-document.getElementById("signInBtn").onclick = async () => {
-  const email = authEmail.value.trim(), password = authPassword.value;
-  try { const { data, error } = await sb.auth.signInWithPassword({ email, password }); currentUser = error ? { id: email, email } : data.user; }
-  catch { currentUser = { id: email, email }; }
-  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser)); authModal.classList.remove("open"); syncAuthUI();
-};
-document.getElementById("signUpBtn").onclick = async () => {
-  const email = authEmail.value.trim(), password = authPassword.value;
-  try { const { data, error } = await sb.auth.signUp({ email, password }); currentUser = error ? { id: email, email } : (data.user || { id: email, email }); }
-  catch { currentUser = { id: email, email }; }
-  localStorage.setItem("eloxa_local_user", JSON.stringify(currentUser)); authModal.classList.remove("open"); syncAuthUI();
-};
-function syncAuthUI() {
-  document.getElementById("userPill").textContent = currentUser ? currentUser.email : "";
-  document.getElementById("authBtn").textContent = currentUser ? "Sign out" : "Sign in";
-  updateDemoButton(); renderProfile(); renderDmList(); renderChat();
-}
-
-const publishModal = document.getElementById("publishModal");
-const openPublish = () => {
-  editingPostId = null; document.getElementById("publishModalTitle").textContent = "Publish Project / Post";
-  document.getElementById("publishSubmitBtn").textContent = "Publish"; document.getElementById("postImageRow").style.display = "block";
-  document.getElementById("publishForm").reset(); publishModal.classList.add("open");
-};
-document.getElementById("openPublishBtn").onclick = openPublish;
-document.getElementById("profilePublishBtn").onclick = openPublish;
-document.getElementById("closePublish").onclick = () => publishModal.classList.remove("open");
-
-document.getElementById("publishForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const actorKey = currentActorKey();
-  const authorName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  if (editingPostId) {
-    const target = posts.find(p => String(p.id) === String(editingPostId));
-    const updatedPayload = { text: postBody.value, code: postCode.value, imageUrl: target?.imageUrl || "", avatarUrl: profileData.avatarUrl || target?.avatarUrl || "", tag: postTag.value, authorName, authorKey: target?.authorKey || actorKey };
-    localPosts = localPosts.map(p => String(p.id) === String(editingPostId) ? { ...p, title: postTitle.value, ...updatedPayload } : p);
-    dbPosts = dbPosts.map(p => String(p.id) === String(editingPostId) ? { ...p, title: postTitle.value, ...updatedPayload } : p);
-    localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts));
-    try {
-      await fetch(`${SUPABASE_URL}/rest/v1/posts?id=eq.${encodeURIComponent(editingPostId)}`, {
-        method: "PATCH", headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}` },
-        body: JSON.stringify({ title: postTitle.value, body: JSON.stringify(updatedPayload) })
+    function formatReply(text) {
+      const blocks = [];
+      const replaced = String(text).replace(/```([a-zA-Z0-9_-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
+        const idx = blocks.length;
+        blocks.push({ lang: lang || "code", code: code.trim() });
+        return `@@CODE_${idx}@@`;
       });
-    } catch {}
-    pushNotification(`Updated post "${postTitle.value}".`); publishModal.classList.remove("open"); editingPostId = null; mergeAndRenderPosts(); return;
-  }
-  const file = document.getElementById("postImage").files[0];
-  const imageUrl = file ? await compressImage(file, 900) : "";
-  const payload = { text: postBody.value, code: postCode.value, imageUrl, avatarUrl: profileData.avatarUrl || "", tag: postTag.value, authorName, authorKey };
-  const record = { id: "local-" + Date.now(), isDemo: false, authorKey, created_at: new Date().toISOString(), title: postTitle.value, text: payload.text, code: payload.code, imageUrl, avatarUrl: payload.avatarUrl, tag: payload.tag, authorName };
-  let savedCloud = false;
-  try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/posts`, {
-      method: "POST", headers: { "Content-Type": "application/json", "apikey": SUPABASE_KEY, "Authorization": `Bearer ${SUPABASE_KEY}`, "Prefer": "return=minimal" },
-      body: JSON.stringify([{ author_id: (currentUser?.id && currentUser.id.includes("-")) ? currentUser.id : "00000000-0000-0000-0000-000000000000", title: postTitle.value, body: JSON.stringify(payload), kind: "post" }])
-    });
-    if (res.ok) savedCloud = true;
-  } catch {}
-  if (!savedCloud) { localPosts = [record, ...localPosts]; localStorage.setItem("eloxa_local_posts", JSON.stringify(localPosts)); }
-  pushNotification(`Published "${postTitle.value}".`); publishModal.classList.remove("open"); e.target.reset(); await loadPosts();
-};
 
-document.getElementById("toggleEditProfileBtn").onclick = () => {
-  const box = document.getElementById("editProfileBox");
-  box.style.display = box.style.display === "none" ? "block" : "none";
-  profHandleInput.value = profileData.handle || ""; profNameInput.value = profileData.name || ""; profBioInput.value = profileData.bio || "";
-};
-document.getElementById("saveProfileBtn").onclick = () => {
-  profileData.handle = normalizeKey(profHandleInput.value || "ouxa09");
-  profileData.name = profNameInput.value.trim() || "Ouxa"; profileData.bio = profBioInput.value.trim();
-  localStorage.setItem("eloxa_profile", JSON.stringify(profileData)); document.getElementById("editProfileBox").style.display = "none"; renderProfile();
-};
-document.getElementById("avatarPlusBtn").onclick = () => document.getElementById("avatarFile").click();
-document.getElementById("avatarFile").onchange = async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  profileData.avatarUrl = await compressImage(f, 320); localStorage.setItem("eloxa_profile", JSON.stringify(profileData)); renderProfile(); renderFeed();
-};
-document.getElementById("shareProfileBtn").onclick = async () => {
-  const url = `${location.origin}${location.pathname}?u=${encodeURIComponent(profileData.handle || "ouxa09")}`;
-  try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
-};
+      let html = escapeHtml(replaced)
+        .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+        .replace(/\n/g, "<br>");
 
-function mapCloudGroupToThread(row) {
-  const old = dmThreads[row.id] || {};
-  const ownerKey = normalizeKey(row.owner_key || "owner");
-  const admins = Array.from(new Set([ownerKey, ...(Array.isArray(row.admins) ? row.admins : []).map(normalizeKey)].filter(Boolean)));
-  const members = Array.from(new Set([ownerKey, ...admins, ...(Array.isArray(row.members) ? row.members : []).map(normalizeKey)].filter(Boolean)));
-  const privacy = row.privacy === "private" ? "private" : "public";
-  return {
-    title: row.title, type: "GROUP", privacy, ownerKey, admins, members,
-    joinRequests: Array.isArray(row.join_requests) ? row.join_requests.map(normalizeKey) : [],
-    subtitle: privacy === "private" ? "Private • Request & approve" : "Public • Open join",
-    messages: old.messages || []
-  };
-}
-
-async function upsertCloudGroup(id, t) {
-  const admins = getGroupAdmins(t);
-  const members = Array.from(new Set([...admins, ...(t.members || []).map(normalizeKey)]));
-  try {
-    await sb.from("groups").upsert({
-      id, title: t.title, privacy: t.privacy === "private" ? "private" : "public",
-      owner_key: normalizeKey(t.ownerKey || admins[0] || currentActorKey()),
-      admins, members, join_requests: Array.from(new Set((t.joinRequests || []).map(normalizeKey)))
-    }, { onConflict: "id" });
-  } catch {}
-}
-
-async function deleteCloudGroup(id) {
-  try { await sb.from("groups").delete().eq("id", id); } catch {}
-}
-
-async function insertCloudMessage(groupId, msg) {
-  try {
-    await sb.from("group_messages").insert({
-      group_id: groupId, sender: msg.sender, sender_key: currentActorKey(),
-      text: msg.text || "", attachment: msg.attachment || null, voice: msg.voice || null
-    });
-  } catch {}
-}
-
-async function loadCloudGroupsAndMessages() {
-  try {
-    const { data: gRows, error } = await sb.from("groups").select("*").order("created_at", { ascending: true });
-    if (error || !Array.isArray(gRows)) return;
-
-    const cloudIds = new Set(gRows.map(r => r.id));
-    for (const [k, t] of Object.entries(dmThreads)) {
-      if (t?.type === "GROUP" && !cloudIds.has(k)) await upsertCloudGroup(k, t);
-    }
-
-    const { data: freshGroups } = await sb.from("groups").select("*").order("created_at", { ascending: true });
-    (freshGroups || gRows).forEach(row => { dmThreads[row.id] = mapCloudGroupToThread(row); });
-
-    const groupIds = Object.entries(dmThreads).filter(([, t]) => t.type === "GROUP").map(([k]) => k);
-    if (groupIds.length) {
-      const { data: mRows } = await sb.from("group_messages").select("*").in("group_id", groupIds).order("created_at", { ascending: true });
-      if (Array.isArray(mRows)) {
-        const grouped = {};
-        mRows.forEach(m => {
-          grouped[m.group_id] = grouped[m.group_id] || [];
-          grouped[m.group_id].push({
-            sender: m.sender, text: m.text || "", attachment: m.attachment || null, voice: m.voice || null,
-            me: normalizeKey(m.sender_key) === currentActorKey()
-          });
-        });
-        Object.keys(grouped).forEach(gid => { if (dmThreads[gid]) dmThreads[gid].messages = grouped[gid]; });
-      }
-    }
-
-    localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-    renderDmList(); renderChat();
-  } catch {}
-}
-
-function subscribeGroupsRealtime() {
-  if (groupRealtimeChannel) { try { sb.removeChannel(groupRealtimeChannel); } catch {} }
-  groupRealtimeChannel = sb
-    .channel("eloxa-groups-sync")
-    .on("postgres_changes", { event: "*", schema: "public", table: "groups" }, async (payload) => {
-      if (payload.eventType === "DELETE" && payload.old?.id) {
-        delete dmThreads[payload.old.id];
-        if (activeThread === payload.old.id) activeThread = "ai";
-        localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-        renderDmList(); renderChat(); return;
-      }
-      await loadCloudGroupsAndMessages();
-    })
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "group_messages" }, async () => {
-      await loadCloudGroupsAndMessages();
-    })
-    .subscribe();
-}
-
-function buildLocalAiReply(prompt, attachment) {
-  const q = normalizeKey(prompt);
-  const attNote = attachment ? ` (Attached ${attachment.name})` : "";
-  if (q.includes("brownout") || q.includes("reset") || q.includes("reboot") || q.includes("esp32")) {
-    return `ESP32 brownout checklist${attNote}: add a 100nF ceramic + 100uF electrolytic capacitor near 3.3V, power servos/motors from a separate rail with common GND, and disable Wi-Fi sleep if needed.`;
-  }
-  if (q.includes("tcs3200") || q.includes("color")) {
-    return `TCS3200 tips${attNote}: verify S0/S1 scaling, share common GND with Arduino, keep sensor distance fixed, and calibrate white/black reference readings before thresholding.`;
-  }
-  if (q.includes("servo") || q.includes("pwm") || q.includes("motor")) {
-    return `Servo & motor wiring${attNote}: never drive multiple servos from the Arduino 5V pin; use an external 5V-6V supply, tie grounds together, and use a flyback diode/driver for DC motors.`;
-  }
-  if (q.includes("ir") || q.includes("ldr") || q.includes("sensor")) {
-    return `Sensor debugging${attNote}: print raw analogRead/digitalRead values to Serial Monitor first, check pull-up/pull-down resistors, and debounce pushbuttons/IR edges.`;
-  }
-  return `Eloxa AI notes${attNote}: verify common GND, voltage levels (3.3V vs 5V), and Serial Monitor baud rate. Share your exact error message or code snippet for a targeted fix.`;
-}
-
-async function askEloxaAI(history, attachment) {
-  const lastUser = [...history].reverse().find(m => m.me)?.text || "";
-  try {
-    const res = await fetch(ELOXA_AI_FUNCTION_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "apikey": SUPABASE_KEY,
-        "Authorization": `Bearer ${SUPABASE_KEY}`
-      },
-      body: JSON.stringify({
-        messages: history.slice(-8).map(m => ({ role: m.me ? "user" : "assistant", content: m.text || "" })),
-        attachment: attachment ? { name: attachment.name, isImg: attachment.isImg } : null
-      })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data?.reply) return String(data.reply);
-    }
-  } catch {}
-  return buildLocalAiReply(lastUser, attachment);
-}
-
-window.sendAiQuickPrompt = async (text) => {
-  const t = dmThreads.ai;
-  if (!t) return;
-  activeThread = "ai";
-  const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  t.messages.push({ sender: meName, text, me: true });
-  const thinkingIdx = t.messages.push({ sender: "Eloxa AI", text: "Thinking...", me: false }) - 1;
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  renderDmList(); renderChat();
-  const reply = await askEloxaAI(t.messages.filter((_, i) => i !== thinkingIdx), null);
-  t.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  renderChat();
-};
-
-window.clearAiChat = () => {
-  if (!confirm("Clear Eloxa AI chat history?")) return;
-  dmThreads.ai.messages = [{ sender: "Eloxa AI", text: "Chat cleared. Ask me about Arduino, ESP32, or C++.", me: false }];
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  renderChat();
-};
-
-document.getElementById("groupSearchInput").oninput = (e) => {
-  groupSearchQuery = normalizeKey(e.target.value);
-  renderDmList();
-};
-
-function canViewThread(t) {
-  const actor = currentActorKey();
-  if (t.type !== "GROUP" || t.privacy !== "private") return true;
-  if (isGroupAdmin(t) || (t.members || []).includes(actor)) return true;
-  if (groupSearchQuery && normalizeKey(t.title).includes(groupSearchQuery)) return true;
-  return false;
-}
-function isMemberOfThread(t) {
-  if (t.type !== "GROUP") return true;
-  const actor = currentActorKey();
-  return isGroupAdmin(t) || (t.members || []).includes(actor);
-}
-
-function renderDmList() {
-  const actor = currentActorKey();
-  const entries = Object.entries(dmThreads).filter(([, t]) => canViewThread(t));
-  document.getElementById("dmList").innerHTML = entries.length
-    ? entries.map(([key, t]) => {
-        const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !isMemberOfThread(t);
-        const isPrivatePending = t.type === "GROUP" && t.privacy === "private" && !isMemberOfThread(t) && (t.joinRequests || []).includes(actor);
-        const label = t.type === "GROUP" ? (t.privacy === "private" ? "PRIVATE" : "PUBLIC") : (t.type || "DM");
+      return html.replace(/@@CODE_(\d+)@@/g, (_, i) => {
+        const b = blocks[Number(i)] || { lang: "code", code: "" };
         return `
-          <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
-            <div class="chat-meta">
-              <div class="avatar-sm">${escapeHtml(t.title[0])}</div>
-              <div>
-                <div style="font-weight:700">${escapeHtml(t.title)} <span class="badge">${label}</span></div>
-                <div style="font-size:12px;color:var(--muted)">${escapeHtml(isPrivatePending ? "Request pending..." : (t.subtitle || ""))}</div>
-              </div>
+          <div class="code-box">
+            <div class="code-bar">
+              <span>${escapeHtml(b.lang)}</span>
+              <button class="copy-btn" type="button" onclick="copyEloxaCode(this)">Copy</button>
             </div>
-            ${isPublicUnjoined ? `<button class="btn btn-primary" type="button" onclick="event.stopPropagation();joinPublicGroup('${key}')">Join</button>` : ""}
+            <pre><code>${escapeHtml(b.code)}</code></pre>
           </div>
         `;
-      }).join("")
-    : `<div style="font-size:12px;color:var(--muted)">No matching chats or private groups.</div>`;
-}
+      });
+    }
 
-window.joinPublicGroup = async (key) => {
-  const t = dmThreads[key]; if (!t) return;
-  const actor = currentActorKey();
-  t.members = [...new Set([...(t.members || []), actor])];
-  activeThread = key;
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(key, t);
-  pushNotification(`Joined public group "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-document.getElementById("requestJoinBtn").onclick = async () => {
-  const t = dmThreads[activeThread];
-  const actor = currentActorKey();
-  if (!t || t.type !== "GROUP" || t.privacy !== "private" || isMemberOfThread(t)) return;
-  t.joinRequests = [...new Set([...(t.joinRequests || []), actor])];
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Sent join request to private group "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-window.approveJoinRequest = async (userKey) => {
-  const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t)) return;
-  const norm = normalizeKey(userKey);
-  t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
-  t.members = [...new Set([...(t.members || []), norm])];
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Approved @${norm} to join "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-window.rejectJoinRequest = async (userKey) => {
-  const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t)) return;
-  const norm = normalizeKey(userKey);
-  t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Rejected @${norm}'s join request for "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-window.promoteGroupMemberToAdmin = async (memberKey) => {
-  const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t)) return;
-  const norm = normalizeKey(memberKey);
-  t.admins = Array.from(new Set([...getGroupAdmins(t), norm]));
-  t.members = Array.from(new Set([...(t.members || []), norm]));
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`@${norm} is now an admin in "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-window.removeGroupMember = async (memberKey) => {
-  const t = dmThreads[activeThread];
-  if (!t || t.type !== "GROUP" || !isGroupAdmin(t)) return;
-  const norm = normalizeKey(memberKey);
-  const actor = currentActorKey();
-  const ownerKey = normalizeKey(t.ownerKey);
-  if (!norm || norm === actor || norm === ownerKey) return;
-  if (!confirm(`Remove @${norm} from "${t.title}"?`)) return;
-  t.admins = getGroupAdmins(t).filter(a => a !== norm);
-  t.members = (t.members || []).map(normalizeKey).filter(m => m !== norm);
-  t.joinRequests = (t.joinRequests || []).map(normalizeKey).filter(u => u !== norm);
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Removed @${norm} from "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(); };
-
-document.getElementById("deleteGroupBtn").onclick = async () => {
-  const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t)) return;
-  if (!confirm(`Delete group "${t.title}"?`)) return;
-  const id = activeThread, title = t.title;
-  delete dmThreads[id];
-  activeThread = "ai";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await deleteCloudGroup(id);
-  pushNotification(`Deleted group "${title}".`);
-  renderDmList(); renderChat();
-};
-
-document.getElementById("leaveGroupBtn").onclick = async () => {
-  const t = dmThreads[activeThread];
-  const actor = currentActorKey();
-  if (!t || t.type !== "GROUP") return;
-  const admins = getGroupAdmins(t);
-  const remainingAdmins = admins.filter(a => a !== actor);
-  if (admins.includes(actor) && remainingAdmins.length === 0) {
-    alert("Assign another admin before leaving so the group stays active.");
-    return;
-  }
-  if (!confirm(`Leave group "${t.title}"?`)) return;
-  t.admins = remainingAdmins;
-  t.members = (t.members || []).filter(m => m !== actor);
-  if (normalizeKey(t.ownerKey) === actor) t.ownerKey = remainingAdmins[0];
-  if (t.privacy === "private" && !remainingAdmins.includes(actor)) activeThread = "ai";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Left group "${t.title}".`);
-  renderDmList(); renderChat();
-};
-
-document.getElementById("deleteDmBtn").onclick = () => {
-  const t = dmThreads[activeThread];
-  if (!t || t.type !== "DM") return;
-  if (!confirm(`Delete direct chat with "${t.title}" for you only?`)) return;
-  const title = t.title;
-  delete dmThreads[activeThread];
-  activeThread = "ai";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  pushNotification(`Deleted DM with ${title} on your side.`);
-  renderDmList(); renderChat();
-};
-
-document.getElementById("addDmBtn").onclick = () => {
-  const raw = newDmInput.value.trim(); if (!raw) return;
-  const key = "dm_" + normalizeKey(raw).replace(/[^a-z0-9@._-]/g, "");
-  if (!dmThreads[key]) dmThreads[key] = { title: raw, type: "DM", subtitle: "Direct message", messages: [] };
-  activeThread = key; newDmInput.value = "";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads)); renderDmList(); renderChat();
-};
-
-const groupModal = document.getElementById("groupModal");
-document.getElementById("openGroupModalBtn").onclick = () => groupModal.classList.add("open");
-document.getElementById("closeGroupModal").onclick = () => groupModal.classList.remove("open");
-
-document.getElementById("groupForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const title = groupNameInput.value.trim(); if (!title) return;
-  const privacy = groupPrivacySelect.value;
-  const ownerKey = currentActorKey();
-  const initialMembers = groupInitialMembers.value.split(",").map(normalizeKey).filter(Boolean);
-  const members = Array.from(new Set([ownerKey, ...initialMembers]));
-  const key = "grp_" + Date.now();
-  dmThreads[key] = {
-    title, type: "GROUP", privacy, ownerKey, admins: [ownerKey], members, joinRequests: [],
-    subtitle: privacy === "private" ? "Private • Request & approve" : "Public • Open join",
-    messages: [{ sender: "System", text: `${privacy === "private" ? "Private" : "Public"} group "${title}" created.`, me: false }]
-  };
-  activeThread = key;
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(key, dmThreads[key]);
-  pushNotification(`Created ${privacy} group "${title}".`);
-  e.target.reset(); groupModal.classList.remove("open"); renderDmList(); renderChat();
-};
-
-document.getElementById("addMemberBtn").onclick = async () => {
-  const t = dmThreads[activeThread];
-  if (!isGroupAdmin(t)) return;
-  const member = normalizeKey(addMemberInput.value); if (!member) return;
-  t.members = [...new Set([...(t.members || []), member])];
-  t.joinRequests = (t.joinRequests || []).filter(u => u !== member);
-  addMemberInput.value = "";
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  await upsertCloudGroup(activeThread, t);
-  pushNotification(`Added @${member} to "${t.title}".`);
-  renderChat();
-};
-
-function renderAttachPreview() {
-  const box = document.getElementById("chatAttachPreview");
-  const parts = [];
-  if (pendingChatAttachment) parts.push(`File: ${pendingChatAttachment.name}`);
-  if (pendingVoiceNote) parts.push(`Voice note (${pendingVoiceNote.duration}s)`);
-  box.innerHTML = parts.length ? `<span>${escapeHtml(parts.join(" • "))}</span><button class="btn" type="button" onclick="clearPendingMedia()">Clear</button>` : "";
-}
-window.clearPendingMedia = () => { pendingChatAttachment = null; pendingVoiceNote = null; document.getElementById("chatFileInput").value = ""; renderAttachPreview(); };
-
-document.getElementById("chatAttachBtn").onclick = () => document.getElementById("chatFileInput").click();
-document.getElementById("chatFileInput").onchange = async (e) => {
-  const file = e.target.files[0]; if (!file) return;
-  const isImg = file.type.startsWith("image/");
-  const dataUrl = isImg ? await compressImage(file, 720) : await fileToDataUrl(file);
-  pendingChatAttachment = { name: file.name, isImg, dataUrl }; renderAttachPreview();
-};
-
-document.getElementById("voiceRecordBtn").onclick = async () => {
-  const btn = document.getElementById("voiceRecordBtn");
-  if (mediaRecorder && mediaRecorder.state === "recording") { mediaRecorder.stop(); btn.classList.remove("btn-rec"); btn.textContent = "🎙️ Voice"; return; }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    audioChunks = []; recStartTime = Date.now();
-    mediaRecorder = new MediaRecorder(stream);
-    mediaRecorder.ondataavailable = (ev) => { if (ev.data.size > 0) audioChunks.push(ev.data); };
-    mediaRecorder.onstop = async () => {
-      stream.getTracks().forEach(t => t.stop());
-      const blob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-      const dataUrl = await fileToDataUrl(blob);
-      const duration = Math.max(1, Math.round((Date.now() - recStartTime) / 1000));
-      pendingVoiceNote = { dataUrl, duration }; renderAttachPreview();
+    window.copyEloxaCode = function (btn) {
+      const code = btn.closest(".code-box")?.querySelector("code")?.innerText || "";
+      navigator.clipboard?.writeText(code);
+      btn.textContent = "Copied";
+      setTimeout(() => (btn.textContent = "Copy"), 1200);
     };
-    mediaRecorder.start(); btn.classList.add("btn-rec"); btn.textContent = "⏹ Stop";
-  } catch (err) { alert("Microphone permission failed: " + err.message); }
-};
 
-function renderChat() {
-  if (!dmThreads[activeThread]) activeThread = "ai";
-  const t = dmThreads[activeThread];
-  const actor = currentActorKey();
-  const isGroup = t.type === "GROUP";
-  const isGroupOwner = isGroupAdmin(t);
-  const isMember = isMemberOfThread(t);
-  const pendingReq = (t.joinRequests || []).includes(actor);
-  const admins = getGroupAdmins(t);
-  const ownerKey = normalizeKey(t.ownerKey);
-  const members = Array.from(new Set([...admins, ...(t.members || []).map(normalizeKey)]));
+    function renderMessages() {
+      messagesEl.innerHTML = "";
+      for (const m of history) {
+        const div = document.createElement("div");
+        div.className = `msg ${m.role}`;
+        const label = m.role === "user" ? "أنت" : "Eloxa AI";
+        const body = m.role === "assistant" ? formatReply(m.content) : escapeHtml(m.content);
+        div.innerHTML = `<div class="msg-role">${label}</div><div>${body}</div>`;
+        messagesEl.appendChild(div);
+      }
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    }
 
-  document.getElementById("adminAddMemberBox").style.display = (isGroup && isGroupOwner) ? "flex" : "none";
-  document.getElementById("requestJoinBtn").style.display = (isGroup && t.privacy === "private" && !isMember) ? "inline-flex" : "none";
-  document.getElementById("requestJoinBtn").disabled = pendingReq;
-  document.getElementById("requestJoinBtn").textContent = pendingReq ? "Request Sent" : "Request to Join";
-  document.getElementById("deleteGroupBtn").style.display = isGroupOwner ? "inline-flex" : "none";
-  document.getElementById("leaveGroupBtn").style.display = (isGroup && isMember) ? "inline-flex" : "none";
-  document.getElementById("deleteDmBtn").style.display = (t.type === "DM") ? "inline-flex" : "none";
+    async function sendEloxaAIMessage(conversationHistory) {
+      const headers = { "Content-Type": "application/json" };
+      const anonKey = anonKeyInput.value.trim();
+      if (anonKey) {
+        headers["apikey"] = anonKey;
+        headers["Authorization"] = `Bearer ${anonKey}`;
+      }
 
-  const aiPromptsBox = document.getElementById("aiPromptsBox");
-  if (activeThread === "ai") {
-    aiPromptsBox.style.display = "flex";
-    aiPromptsBox.innerHTML = `
-      <button class="btn" type="button" onclick="sendAiQuickPrompt('Fix ESP32 brownout during Wi-Fi')">ESP32 Brownout</button>
-      <button class="btn" type="button" onclick="sendAiQuickPrompt('TCS3200 wiring and calibration')">TCS3200 Wiring</button>
-      <button class="btn" type="button" onclick="sendAiQuickPrompt('Servo motor power rail best practices')">Servo + PWM</button>
-      <button class="btn" type="button" onclick="clearAiChat()">Clear AI</button>
-    `;
-  } else {
-    aiPromptsBox.style.display = "none";
-    aiPromptsBox.innerHTML = "";
-  }
+      const trimmed = conversationHistory
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+        .slice(-12);
 
-  const reqBox = document.getElementById("joinRequestsBox");
-  const requests = t.joinRequests || [];
-  if (isGroup && t.privacy === "private" && isGroupOwner && requests.length) {
-    reqBox.style.display = "block";
-    reqBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Join Requests (${requests.length})</div>` +
-      requests.map(u => `
-        <div class="request-row">
-          <span>@${escapeHtml(u)}</span>
-          <div style="display:flex;gap:6px">
-            <button class="btn btn-primary" type="button" onclick="approveJoinRequest('${escapeHtml(u)}')">Accept</button>
-            <button class="btn btn-danger" type="button" onclick="rejectJoinRequest('${escapeHtml(u)}')">Reject</button>
-          </div>
-        </div>
-      `).join("");
-  } else {
-    reqBox.style.display = "none";
-    reqBox.innerHTML = "";
-  }
+      const res = await fetch(ELOXA_AI_ENDPOINT, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ messages: trimmed }),
+      });
 
-  const membersBox = document.getElementById("groupMembersBox");
-  if (isGroup && isMember) {
-    membersBox.style.display = "block";
-    membersBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Members (${members.length})</div>` +
-      members.map(m => {
-        const isAdm = admins.includes(m);
-        const canRemove = isGroupOwner && m !== actor && m !== ownerKey;
-        return `
-          <div class="request-row">
-            <span>@${escapeHtml(m)} ${m === ownerKey ? '<span class="badge">Owner</span>' : (isAdm ? '<span class="badge">Admin</span>' : '')}</span>
-            <div style="display:flex;gap:6px">
-              ${(isGroupOwner && !isAdm) ? `<button class="btn" type="button" onclick="promoteGroupMemberToAdmin('${escapeHtml(m)}')">Make Admin</button>` : ""}
-              ${canRemove ? `<button class="btn btn-danger" type="button" onclick="removeGroupMember('${escapeHtml(m)}')">Remove</button>` : ""}
-            </div>
-          </div>
-        `;
-      }).join("");
-  } else {
-    membersBox.style.display = "none";
-    membersBox.innerHTML = "";
-  }
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `HTTP ${res.status}`);
+      }
+      if (!data?.reply || typeof data.reply !== "string") {
+        throw new Error("رد فارغ من eloxa-ai");
+      }
+      return data.reply.trim();
+    }
 
-  document.getElementById("chatHeader").textContent = `${t.title} (${isGroup ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
-  document.getElementById("groupMembersInfo").textContent = isGroup
-    ? `Admins: ${admins.map(a => "@" + a).join(", ")} • Members: ${members.length}`
-    : (t.subtitle || "");
+    async function handleSend(text) {
+      const clean = text.trim();
+      if (!clean) return;
 
-  document.getElementById("chatForm").style.display = isMember ? "flex" : "none";
-  document.getElementById("chatMessages").innerHTML = !isMember
-    ? `<div class="card" style="text-align:center">${t.privacy === "private"
-        ? (pendingReq ? "Your join request is waiting for the group admin's approval." : "This group is private. Click <strong>Request to Join</strong> to ask the admin.")
-        : "Click <strong>Join</strong> on this public group to participate."}</div>`
-    : t.messages.map(m => `
-        <div class="msg ${m.me?'me':''}">
-          <strong>${escapeHtml(m.sender)}</strong>
-          ${m.text ? `<div>${escapeHtml(m.text)}</div>` : ""}
-          ${m.voice?.dataUrl ? `<audio class="msg-audio" controls src="${escapeHtml(m.voice.dataUrl)}"></audio>` : ""}
-          ${m.attachment?.isImg ? `<img class="msg-img" src="${escapeHtml(m.attachment.dataUrl)}" alt="${escapeHtml(m.attachment.name)}"/>` : ""}
-          ${m.attachment && !m.attachment.isImg ? `<a class="msg-file" href="${escapeHtml(m.attachment.dataUrl)}" download="${escapeHtml(m.attachment.name)}">📄 ${escapeHtml(m.attachment.name)}</a>` : ""}
-        </div>
-      `).join("");
-}
+      history.push({ role: "user", content: clean });
+      saveHistory();
+      renderMessages();
 
-document.getElementById("chatForm").onsubmit = async (e) => {
-  e.preventDefault();
-  const t = dmThreads[activeThread];
-  if (!isMemberOfThread(t)) return;
-  const txt = chatInput.value.trim();
-  const attached = pendingChatAttachment;
-  const voice = pendingVoiceNote;
-  if (!txt && !attached && !voice) return;
-  const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  const msgObj = { sender: meName, text: txt, attachment: attached, voice, me: true };
-  t.messages.push(msgObj);
-  pushNotification(`Message sent in ${t.title}.`);
-  clearPendingMedia();
-  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  chatInput.value = "";
+      const pending = document.createElement("div");
+      pending.className = "msg assistant";
+      pending.innerHTML = `<div class="msg-role">Eloxa AI</div><div>جاري التفكير...</div>`;
+      messagesEl.appendChild(pending);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
 
-  if (activeThread === "ai") {
-    const thinkingIdx = dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Thinking...", me: false }) - 1;
-    renderChat();
-    const reply = await askEloxaAI(dmThreads.ai.messages.filter((_, i) => i !== thinkingIdx), attached);
-    dmThreads.ai.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
-    localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-    renderChat();
-    return;
-  }
+      sendBtn.disabled = true;
+      statusText.textContent = "جاري الاتصال بـ eloxa-ai...";
 
-  if (t.type === "GROUP") await insertCloudMessage(activeThread, msgObj);
-  renderChat();
-};
+      try {
+        const reply = await sendEloxaAIMessage(history);
+        history.push({ role: "assistant", content: reply });
+        saveHistory();
+        renderMessages();
+        statusText.textContent = "متصل";
+      } catch (err) {
+        history.pop();
+        saveHistory();
+        renderMessages();
+        const errDiv = document.createElement("div");
+        errDiv.className = "msg assistant";
+        errDiv.innerHTML = `<div class="msg-role">خطأ اتصال</div><div>${escapeHtml(err.message)}</div>`;
+        messagesEl.appendChild(errDiv);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        statusText.textContent = `خطأ: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+      }
+    }
 
-let deferredInstallPrompt = null;
-const installAppBtn = document.getElementById("installAppBtn");
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const val = inputEl.value;
+      inputEl.value = "";
+      handleSend(val);
+    });
 
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault();
-  deferredInstallPrompt = e;
-  if (installAppBtn) installAppBtn.style.display = "inline-flex";
-});
+    inputEl.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        formEl.requestSubmit();
+      }
+    });
 
-installAppBtn?.addEventListener("click", async () => {
-  if (!deferredInstallPrompt) return;
-  deferredInstallPrompt.prompt();
-  await deferredInstallPrompt.userChoice;
-  deferredInstallPrompt = null;
-  installAppBtn.style.display = "none";
-});
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => handleSend(chip.dataset.q || ""));
+    });
 
-window.addEventListener("appinstalled", () => {
-  deferredInstallPrompt = null;
-  if (installAppBtn) installAppBtn.style.display = "none";
-  pushNotification("Eloxa installed on your device.");
-});
+    clearBtn.addEventListener("click", () => {
+      history = [{ role: "assistant", content: "تم بدء محادثة جديدة. اسألني ما تحب." }];
+      saveHistory();
+      renderMessages();
+      statusText.textContent = "جاهز";
+    });
 
-if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./service-worker.js").catch(() => {});
-  });
-}
+    anonKeyInput.value = sessionStorage.getItem(KEY_STORAGE) || "";
+    anonKeyInput.addEventListener("change", () => {
+      sessionStorage.setItem(KEY_STORAGE, anonKeyInput.value.trim());
+    });
 
-(async () => {
-  currentUser = JSON.parse(localStorage.getItem("eloxa_local_user") || "null");
-  syncAuthUI(); renderTags(); renderDmList(); renderChat(); renderNotifications();
-  await loadPosts();
-  await loadCloudGroupsAndMessages();
-  subscribeGroupsRealtime();
-  if (new URLSearchParams(location.search).get("u")) switchView("profile");
-})();
-</script>
+    renderMessages();
+  </script>
 </body>
 </html>
