@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eloxa</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #131a26;
+      --panel-2: #1a2333;
+      --text: #e6edf7;
+      --muted: #93a4bc;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: #263246;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 800; font-size: 1.2rem; color: var(--accent); }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, textarea, select, button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.95rem;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.primary { background: var(--accent); color: #061018; border: none; }
+    button.danger { background: var(--danger); color: #fff; border: none; }
+    .container { max-width: 980px; margin: 18px auto; padding: 0 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab.active { background: var(--accent); color: #061018; border-color: var(--accent); }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+    .hidden { display: none !important; }
+    .msg { padding: 10px; border-radius: 10px; background: var(--panel-2); margin-bottom: 8px; }
+    .msg.mine { border-inline-start: 3px solid var(--accent); }
+    .status { font-size: 0.85rem; color: var(--accent-2); margin-top: 6px; }
+    .err { color: #fca5a5; font-size: 0.85rem; margin-top: 6px; }
+    textarea { width: 100%; min-height: 80px; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">Eloxa</div>
+    <div class="row">
+      <select id="langSelect" aria-label="Language">
+        <option value="ar">العربية</option>
+        <option value="fr">Français</option>
+        <option value="en">English</option>
+      </select>
+      <span id="userBadge" class="muted"></span>
+      <button id="logoutBtn" class="hidden">خروج</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="authCard" class="card">
+      <h2 id="authTitle">تسجيل الدخول أو إنشاء حساب</h2>
+      <div class="row" style="margin-bottom:10px;">
+        <input id="usernameInput" type="text" placeholder="اسم المستخدم (عند إنشاء حساب)" />
+        <input id="emailInput" type="email" placeholder="البريد الإلكتروني" />
+        <input id="passwordInput" type="password" placeholder="كلمة السر" />
+      </div>
+      <div class="row">
+        <button id="signupBtn" class="primary">إنشاء حساب</button>
+        <button id="loginBtn">دخول</button>
+      </div>
+      <div id="authMsg" class="err"></div>
+    </section>
+
+    <section id="appSection" class="hidden">
+      <div class="tabs">
+        <button class="tab active" data-tab="feed">المنشورات و Q&A</button>
+        <button class="tab" data-tab="chat">الدردشة (5 ساعات)</button>
+        <button class="tab" data-tab="ai">Eloxa AI</button>
+      </div>
+
+      <div id="tab-feed">
+        <div class="card">
+          <h3>نشر منشور أو سؤال</h3>
+          <div class="row" style="margin-bottom:8px;">
+            <select id="postKind">
+              <option value="post">منشور</option>
+              <option value="qa">سؤال Q&A</option>
+            </select>
+            <input id="postTitle" type="text" placeholder="العنوان" style="flex:1;" />
+          </div>
+          <textarea id="postBody" placeholder="اكتب منشورك أو سؤالك هنا..."></textarea>
+          <div class="row" style="margin-top:8px;">
+            <input id="postTags" type="text" placeholder="الوسوم (مثال: arduino, esp32)" style="flex:1;" />
+            <button id="publishBtn" class="primary">نشر</button>
+          </div>
+          <div id="feedStatus" class="status"></div>
+        </div>
+        <div id="postsList"></div>
+      </div>
+
+      <div id="tab-chat" class="hidden">
+        <div class="card">
+          <h3>الدردشة المباشرة</h3>
+          <div class="row" style="margin-bottom:10px;">
+            <input id="convTitle" type="text" placeholder="اسم قروب (اختياري)" />
+            <button id="createGroupBtn">إنشاء قروب عام/جماعي</button>
+            <select id="convSelect" style="min-width:200px;"></select>
+          </div>
+          <div id="messagesList" style="max-height:360px;overflow:auto;margin-bottom:10px;"></div>
+          <div class="row">
+            <input id="msgInput" type="text" placeholder="اكتب رسالتك..." style="flex:1;" />
+            <button id="sendMsgBtn" class="primary">إرسال</button>
+          </div>
+          <div class="muted" style="margin-top:6px;">تعديل وحذف الرسائل متاح خلال 5 ساعات فقط من وقت الإرسال.</div>
+        </div>
+      </div>
+
+      <div id="tab-ai" class="hidden">
+        <div class="card">
+          <h3>Eloxa AI</h3>
+          <div id="aiMessages" style="max-height:320px;overflow:auto;margin-bottom:10px;"></div>
+          <div class="row">
+            <input id="aiInput" type="text" placeholder="اسأل عن الإلكترونيك، البرمجة، أو الروبوتيك..." style="flex:1;" />
+            <button id="aiSendBtn" class="primary">إرسال</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://hemhlqulqecvjekpiaxj.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_F045p3kJ-HHoSUE97kxyug_mM6c36XE";
+    const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const FIVE_HOURS_MS = 5 * 60 * 60 * 1000;
+    let currentUser = null;
+    let currentProfile = null;
+    let activeConvId = null;
+
+    const langSelect = document.getElementById("langSelect");
+    langSelect.addEventListener("change", () => {
+      const lang = langSelect.value;
+      document.documentElement.lang = lang;
+      document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        ["feed", "chat", "ai"].forEach((t) => {
+          document.getElementById("tab-" + t).classList.toggle("hidden", t !== btn.dataset.tab);
+        });
+      });
+    });
+
+    function setAuthMsg(txt) { document.getElementById("authMsg").textContent = txt || ""; }
+
+    async function ensureProfile(user, desiredUsername) {
+      const fallback = (desiredUsername || user.email?.split("@")[0] || "user") + "_" + user.id.slice(0, 4);
+      const { data: existing } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+      if (existing) { currentProfile = existing; return; }
+      const { data: created } = await sb.from("profiles").upsert({ id: user.id, username: fallback }).select().single();
+      currentProfile = created;
+    }
+
+    async function refreshSession() {
+      const { data: { session } } = await sb.auth.getSession();
+      currentUser = session?.user || null;
+      const authCard = document.getElementById("authCard");
+      const appSection = document.getElementById("appSection");
+      const logoutBtn = document.getElementById("logoutBtn");
+      const badge = document.getElementById("userBadge");
+
+      if (!currentUser) {
+        authCard.classList.remove("hidden");
+        appSection.classList.add("hidden");
+        logoutBtn.classList.add("hidden");
+        badge.textContent = "";
+        return;
+      }
+
+      await ensureProfile(currentUser);
+      authCard.classList.add("hidden");
+      appSection.classList.remove("hidden");
+      logoutBtn.classList.remove("hidden");
+      badge.textContent = currentProfile?.username || currentUser.email;
+
+      await loadPosts();
+      await loadConversations();
+      subscribeRealtime();
+    }
+
+    document.getElementById("signupBtn").addEventListener("click", async () => {
+      setAuthMsg("");
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      const username = document.getElementById("usernameInput").value.trim();
+      const { data, error } = await sb.auth.signUp({ email, password });
+      if (error) return setAuthMsg(error.message);
+      if (data.user) {
+        await ensureProfile(data.user, username);
+        setAuthMsg("تم إنشاء الحساب. إذا كان تأكيد البريد مفعلاً، فعّل الرابط من إيميلك ثم ادخل.");
+        await refreshSession();
+      }
+    });
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      setAuthMsg("");
+      const email = document.getElementById("emailInput").value.trim();
+      const password = document.getElementById("passwordInput").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) return setAuthMsg(error.message);
+      await refreshSession();
+    });
+
+    document.getElementById("logoutBtn").addEventListener("click", async () => {
+      await sb.auth.signOut();
+      await refreshSession();
+    });
+
+    document.getElementById("publishBtn").addEventListener("click", async () => {
+      if (!currentUser) return;
+      const kind = document.getElementById("postKind").value;
+      const title = document.getElementById("postTitle").value.trim();
+      const body = document.getElementById("postBody").value.trim();
+      const tags = document.getElementById("postTags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      if (!title || !body) return;
+
+      const { error } = await sb.from("posts").insert({
+        author_id: currentUser.id, kind, title, body, tags
+      });
+      document.getElementById("feedStatus").textContent = error ? error.message : "تم النشر بنجاح.";
+      if (!error) {
+        document.getElementById("postTitle").value = "";
+        document.getElementById("postBody").value = "";
+        document.getElementById("postTags").value = "";
+        await loadPosts();
+      }
+    });
+
+    async function loadPosts() {
+      const { data: posts, error } = await sb
+        .from("posts")
+        .select("*, profiles(username)")
+        .order("created_at", { ascending: false });
+      const list = document.getElementById("postsList");
+      if (error) { list.innerHTML = `<div class="card err">${error.message}</div>`; return; }
+
+      list.innerHTML = (posts || []).map((p) => `
+        <div class="card">
+          <div class="muted">[${p.kind.toUpperCase()}] بواسطة ${p.profiles?.username || "مستخدم"} • ${new Date(p.created_at).toLocaleString()}</div>
+          <h3 style="margin:6px 0;">${escapeHtml(p.title)}</h3>
+          <p style="margin:0 0 8px;">${escapeHtml(p.body)}</p>
+          <div class="muted">${(p.tags || []).map((t) => "#" + escapeHtml(t)).join(" ")}</div>
+        </div>
+      `).join("") || `<div class="card muted">لا توجد منشورات بعد.</div>`;
+    }
+
+    async function loadConversations() {
+      const { data: convs } = await sb.from("conversations").select("*").order("created_at", { ascending: false });
+      const sel = document.getElementById("convSelect");
+      sel.innerHTML = (convs || []).map((c) => `<option value="${c.id}">${escapeHtml(c.title || c.type)}</option>`).join("");
+      activeConvId = convs?.[0]?.id || null;
+      if (activeConvId) await loadMessages();
+    }
+
+    document.getElementById("convSelect").addEventListener("change", async (e) => {
+      activeConvId = e.target.value;
+      await loadMessages();
+    });
+
+    document.getElementById("createGroupBtn").addEventListener("click", async () => {
+      if (!currentUser) return;
+      const title = document.getElementById("convTitle").value.trim() || "قروب Eloxa";
+      const { data: conv, error } = await sb.from("conversations")
+        .insert({ type: "group", title, created_by: currentUser.id })
+        .select().single();
+      if (error) return alert(error.message);
+      await sb.from("conversation_members").insert({ conversation_id: conv.id, user_id: currentUser.id });
+      document.getElementById("convTitle").value = "";
+      await loadConversations();
+    });
+
+    async function loadMessages() {
+      if (!activeConvId) return;
+      const { data: msgs } = await sb
+        .from("messages")
+        .select("*, profiles(username)")
+        .eq("conversation_id", activeConvId)
+        .order("created_at", { ascending: true });
+
+      const box = document.getElementById("messagesList");
+      const now = Date.now();
+      box.innerHTML = (msgs || []).map((m) => {
+        const mine = m.sender_id === currentUser?.id;
+        const within5h = (now - new Date(m.created_at).getTime()) <= FIVE_HOURS_MS;
+        return `
+          <div class="msg ${mine ? "mine" : ""}">
+            <div class="muted">${escapeHtml(m.profiles?.username || "عضو")} • ${new Date(m.created_at).toLocaleTimeString()} ${m.edited_at ? "(معدّلة)" : ""}</div>
+            <div>${escapeHtml(m.body)}</div>
+            ${mine && within5h ? `
+              <div class="row" style="margin-top:6px;">
+                <button onclick="editMsg('${m.id}')">تعديل</button>
+                <button class="danger" onclick="delMsg('${m.id}')">حذف</button>
+              </div>` : ""}
+          </div>
+        `;
+      }).join("") || `<div class="muted">لا توجد رسائل بعد.</div>`;
+    }
+
+    document.getElementById("sendMsgBtn").addEventListener("click", async () => {
+      if (!currentUser || !activeConvId) return;
+      const body = document.getElementById("msgInput").value.trim();
+      if (!body) return;
+      await sb.from("conversation_members").upsert({ conversation_id: activeConvId, user_id: currentUser.id });
+      const { error } = await sb.from("messages").insert({
+        conversation_id: activeConvId, sender_id: currentUser.id, body
+      });
+      if (error) return alert(error.message);
+      document.getElementById("msgInput").value = "";
+      await loadMessages();
+    });
+
+    window.editMsg = async (id) => {
+      const next = prompt("النص الجديد (متاح خلال 5 ساعات):");
+      if (!next) return;
+      const { error } = await sb.from("messages").update({ body: next, edited_at: new Date().toISOString() }).eq("id", id);
+      if (error) return alert("انتهت مهلة الـ 5 ساعات أو لا تملك الصلاحية.");
+      await loadMessages();
+    };
+
+    window.delMsg = async (id) => {
+      const { error } = await sb.from("messages").delete().eq("id", id);
+      if (error) return alert("انتهت مهلة الـ 5 ساعات أو لا تملك الصلاحية.");
+      await loadMessages();
+    };
+
+    let rtChannel = null;
+    function subscribeRealtime() {
+      if (rtChannel) sb.removeChannel(rtChannel);
+      rtChannel = sb.channel("eloxa-rt")
+        .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, () => loadPosts())
+        .on("postgres_changes", { event: "*", schema: "public", table: "messages" }, () => loadMessages())
+        .subscribe();
+    }
+
+    document.getElementById("aiSendBtn").addEventListener("click", () => {
+      const input = document.getElementById("aiInput");
+      const q = input.value.trim();
+      if (!q) return;
+      const box = document.getElementById("aiMessages");
+      box.innerHTML += `<div class="msg mine"><b>أنت:</b> ${escapeHtml(q)}</div>`;
+      box.innerHTML += `<div class="msg"><b>Eloxa AI:</b> لربط الردود الحية بـ Gemini API بأمان، يلزم ربط هذا التبويب بدالة خلفية (Edge Function) في Supabase حتى لا يُكشف مفتاح API.</div>`;
+      input.value = "";
+    });
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+
+    refreshSession();
+  </script>
+</body>
+</html>
