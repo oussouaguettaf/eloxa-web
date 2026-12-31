@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Test Eloxa AI</title>
+</head>
+<body style="font-family: system-ui; max-width: 700px; margin: 30px auto; background: #0f172a; color: #e2e8f0; padding: 16px;">
+  <h2>تجربة Eloxa AI</h2>
+  <div id="out" style="white-space: pre-wrap; background: #020617; padding: 14px; border-radius: 8px; min-height: 160px; margin-bottom: 12px;">اكتب سؤال واضغط إرسال...</div>
+  <form id="f" style="display: flex; gap: 8px;">
+    <input id="q" type="text" placeholder="مثال: واش هو Arduino؟" required style="flex: 1; padding: 10px; border-radius: 8px;" />
+    <button type="submit" style="padding: 10px 16px; border-radius: 8px; background: #22c55e; border: 0; font-weight: 700; cursor: pointer;">إرسال</button>
+  </form>
+
+  <script>
+    const URL = "https://hemhlqulqecvjekpiaxj.supabase.co/functions/v1/eloxa-ai";
+    const out = document.getElementById("out");
+    const f = document.getElementById("f");
+    const q = document.getElementById("q");
+
+    f.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = q.value.trim();
+      if (!text) return;
+      out.textContent = "جاري الاتصال...";
+      try {
+        const r = await fetch(URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: [{ role: "user", content: text }] })
+        });
+        const data = await r.json();
+        out.textContent = data.reply || JSON.stringify(data, null, 2);
+      } catch (err) {
+        out.textContent = "خطأ: " + err.message;
+      }
+    });
+  </script>
+</body>
+</html>
