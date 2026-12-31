@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
@@ -382,7 +383,7 @@ let dmThreads = JSON.parse(localStorage.getItem("eloxa_dm_threads") || JSON.stri
     title: "Eloxa AI",
     type: "AI",
     subtitle: "Conversational assistant",
-    messages: [{ sender: "Eloxa AI", text: "أهلاً بك! اسألني في أي موضوع: برمجة، دراسة، دارات، أو دردشة عادية.", me: false }]
+    messages: [{ sender: "Eloxa AI", text: "Hey! Ask me anything — coding, electronics, studies, or everyday chat.", me: false }]
   },
   yacine: { title: "Yacine K.", type: "DM", subtitle: "Direct message", messages: [] },
   sara: { title: "Sara B.", type: "DM", subtitle: "Direct message", messages: [] }
@@ -864,6 +865,15 @@ function subscribeGroupsRealtime() {
     .subscribe();
 }
 
+async function getBearerToken() {
+  try {
+    const { data } = await sb.auth.getSession();
+    return data?.session?.access_token || SUPABASE_KEY;
+  } catch {
+    return SUPABASE_KEY;
+  }
+}
+
 async function askEloxaAI(history, attachment) {
   const payloadMessages = history
     .filter(m => m && typeof m.text === "string" && m.text.trim() && m.text !== "Thinking...")
@@ -875,15 +885,20 @@ async function askEloxaAI(history, attachment) {
       return { role: m.me ? "user" : "assistant", content };
     });
 
+  const bearer = await getBearerToken();
   const res = await fetch(ELOXA_AI_FUNCTION_URL, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "apikey": SUPABASE_KEY,
+      "Authorization": `Bearer ${bearer}`
+    },
     body: JSON.stringify({ messages: payloadMessages })
   });
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data?.error || `HTTP ${res.status}`);
+    throw new Error(data?.error || data?.message || `HTTP ${res.status}`);
   }
   if (!data?.reply || typeof data.reply !== "string") {
     throw new Error("Empty reply from eloxa-ai");
@@ -904,7 +919,7 @@ window.sendAiQuickPrompt = async (text) => {
     const reply = await askEloxaAI(t.messages.filter((_, i) => i !== thinkingIdx), null);
     t.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
   } catch (err) {
-    t.messages[thinkingIdx] = { sender: "Eloxa AI", text: `تعذّر الاتصال بـ Eloxa AI (${err.message}).`, me: false };
+    t.messages[thinkingIdx] = { sender: "Eloxa AI", text: `Could not reach Eloxa AI (${err.message}).`, me: false };
   }
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
   renderChat();
@@ -1186,9 +1201,9 @@ function renderChat() {
   if (activeThread === "ai") {
     aiPromptsBox.style.display = "flex";
     aiPromptsBox.innerHTML = `
-      <button class="btn" type="button" onclick="sendAiQuickPrompt('أهلاً، احكيلي حاجة مفيدة اليوم')">دردشة عامة</button>
+      <button class="btn" type="button" onclick="sendAiQuickPrompt('Give me a quick idea to learn today')">Daily Idea</button>
       <button class="btn" type="button" onclick="sendAiQuickPrompt('Fix ESP32 brownout during Wi-Fi')">ESP32 Brownout</button>
-      <button class="btn" type="button" onclick="sendAiQuickPrompt('لخصلي درس في الفيزياء أو البرمجة')">تلخيص</button>
+      <button class="btn" type="button" onclick="sendAiQuickPrompt('Summarize a topic in 3 short points')">Summarize</button>
       <button class="btn" type="button" onclick="clearAiChat()">Clear AI</button>
     `;
   } else {
@@ -1281,7 +1296,7 @@ document.getElementById("chatForm").onsubmit = async (e) => {
       const reply = await askEloxaAI(dmThreads.ai.messages.filter((_, i) => i !== thinkingIdx), attached);
       dmThreads.ai.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
     } catch (err) {
-      dmThreads.ai.messages[thinkingIdx] = { sender: "Eloxa AI", text: `تعذّر الاتصال بـ Eloxa AI (${err.message}).`, me: false };
+      dmThreads.ai.messages[thinkingIdx] = { sender: "Eloxa AI", text: `Could not reach Eloxa AI (${err.message}).`, me: false };
     }
     localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
     renderChat();
@@ -1332,4 +1347,3 @@ if ("serviceWorker" in navigator) {
 </script>
 </body>
 </html>
-
