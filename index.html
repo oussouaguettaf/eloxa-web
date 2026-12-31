@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en" dir="ltr" data-theme="dark">
 <head>
@@ -99,6 +98,9 @@
     .msg-audio { width: 240px; max-width: 100%; margin-top: 6px; display: block; }
     .group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
     .thread-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+    .requests-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .request-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .request-row:last-child { border-bottom: 0; }
 
     .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
@@ -155,6 +157,9 @@
               <input id="newDmInput" placeholder="DM user or email..." />
               <button class="btn" id="addDmBtn" type="button">DM</button>
             </div>
+            <div style="margin-bottom:8px">
+              <input id="groupSearchInput" placeholder="Search private group by name..." />
+            </div>
             <div style="display:flex;gap:6px;margin-bottom:12px">
               <button class="btn btn-primary" style="width:100%" id="openGroupModalBtn" type="button">+ Create Group (Private / Public)</button>
             </div>
@@ -171,11 +176,13 @@
                   <input id="addMemberInput" placeholder="Add member handle/email..." style="width:170px" />
                   <button class="btn btn-primary" id="addMemberBtn" type="button">+ Add Member</button>
                 </div>
+                <button class="btn btn-primary" id="requestJoinBtn" type="button" style="display:none">Request to Join</button>
                 <button class="btn" id="leaveGroupBtn" type="button" style="display:none">Leave Group</button>
                 <button class="btn btn-danger" id="deleteGroupBtn" type="button" style="display:none">Delete Group</button>
                 <button class="btn btn-danger" id="deleteDmBtn" type="button" style="display:none">Delete DM</button>
               </div>
             </div>
+            <div id="joinRequestsBox" class="requests-box" style="display:none"></div>
             <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
             <div id="chatAttachPreview" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
             <form id="chatForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -251,7 +258,7 @@
     <form id="groupForm" style="display:flex;flex-direction:column;gap:10px">
       <input id="groupNameInput" placeholder="Group name (e.g. Robotics Team)" required />
       <select id="groupPrivacySelect">
-        <option value="private">Private (Admin-only adds members)</option>
+        <option value="private">Private (Join request + Owner approval)</option>
         <option value="public">Public (Anyone can join)</option>
       </select>
       <input id="groupInitialMembers" placeholder="Initial members (optional, comma-separated)" />
@@ -335,6 +342,7 @@ let activeTag = "All", currentUser = null, dbPosts = [], posts = [];
 let hideDemo = localStorage.getItem("eloxa_hide_demo") === "1";
 let cloudConnected = false;
 let editingPostId = null;
+let groupSearchQuery = "";
 
 let bookmarks = JSON.parse(localStorage.getItem("eloxa_bm") || "[]");
 let likes = JSON.parse(localStorage.getItem("eloxa_likes") || "[]");
@@ -375,8 +383,7 @@ function canControlDemo() {
 }
 function isGroupAdmin(t) {
   if (!t || t.type !== "GROUP") return false;
-  const actor = currentActorKey();
-  return t.ownerKey === actor || (t.ownerKey === "admin" && canControlDemo());
+  return normalizeKey(t.ownerKey) === currentActorKey();
 }
 
 function pushNotification(text) {
@@ -739,36 +746,46 @@ document.getElementById("shareProfileBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
 };
 
+document.getElementById("groupSearchInput").oninput = (e) => {
+  groupSearchQuery = normalizeKey(e.target.value);
+  renderDmList();
+};
+
 function canViewThread(t) {
-  if (t.type !== "GROUP" || t.privacy !== "private") return true;
   const actor = currentActorKey();
-  return isGroupAdmin(t) || (t.members || []).includes(actor);
+  if (t.type !== "GROUP" || t.privacy !== "private") return true;
+  if (isGroupAdmin(t) || (t.members || []).includes(actor)) return true;
+  if (groupSearchQuery && normalizeKey(t.title).includes(groupSearchQuery)) return true;
+  return false;
 }
 function isMemberOfThread(t) {
   if (t.type !== "GROUP") return true;
-  if (t.privacy !== "private") return (t.members || []).includes(currentActorKey()) || isGroupAdmin(t);
-  return true;
+  const actor = currentActorKey();
+  return isGroupAdmin(t) || (t.members || []).includes(actor);
 }
 
 function renderDmList() {
   const actor = currentActorKey();
   const entries = Object.entries(dmThreads).filter(([, t]) => canViewThread(t));
-  document.getElementById("dmList").innerHTML = entries.map(([key, t]) => {
-    const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !(t.members || []).includes(actor) && !isGroupAdmin(t);
-    const label = t.type === "GROUP" ? (t.privacy === "private" ? "PRIVATE" : "PUBLIC") : (t.type || "DM");
-    return `
-      <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
-        <div class="chat-meta">
-          <div class="avatar-sm">${escapeHtml(t.title[0])}</div>
-          <div>
-            <div style="font-weight:700">${escapeHtml(t.title)} <span class="badge">${label}</span></div>
-            <div style="font-size:12px;color:var(--muted)">${escapeHtml(t.subtitle || "")}</div>
+  document.getElementById("dmList").innerHTML = entries.length
+    ? entries.map(([key, t]) => {
+        const isPublicUnjoined = t.type === "GROUP" && t.privacy === "public" && !isMemberOfThread(t);
+        const isPrivatePending = t.type === "GROUP" && t.privacy === "private" && !isMemberOfThread(t) && (t.joinRequests || []).includes(actor);
+        const label = t.type === "GROUP" ? (t.privacy === "private" ? "PRIVATE" : "PUBLIC") : (t.type || "DM");
+        return `
+          <div class="chat-item ${key===activeThread?'active':''}" onclick="selectThread('${key}')">
+            <div class="chat-meta">
+              <div class="avatar-sm">${escapeHtml(t.title[0])}</div>
+              <div>
+                <div style="font-weight:700">${escapeHtml(t.title)} <span class="badge">${label}</span></div>
+                <div style="font-size:12px;color:var(--muted)">${escapeHtml(isPrivatePending ? "Request pending..." : (t.subtitle || ""))}</div>
+              </div>
+            </div>
+            ${isPublicUnjoined ? `<button class="btn btn-primary" type="button" onclick="event.stopPropagation();joinPublicGroup('${key}')">Join</button>` : ""}
           </div>
-        </div>
-        ${isPublicUnjoined ? `<button class="btn btn-primary" type="button" onclick="event.stopPropagation();joinPublicGroup('${key}')">Join</button>` : ""}
-      </div>
-    `;
-  }).join("");
+        `;
+      }).join("")
+    : `<div style="font-size:12px;color:var(--muted)">No matching chats or private groups.</div>`;
 }
 
 window.joinPublicGroup = (key) => {
@@ -778,6 +795,37 @@ window.joinPublicGroup = (key) => {
   activeThread = key;
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
   pushNotification(`Joined public group "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
+document.getElementById("requestJoinBtn").onclick = () => {
+  const t = dmThreads[activeThread];
+  const actor = currentActorKey();
+  if (!t || t.type !== "GROUP" || t.privacy !== "private" || isMemberOfThread(t)) return;
+  t.joinRequests = [...new Set([...(t.joinRequests || []), actor])];
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Sent join request to private group "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
+window.approveJoinRequest = (userKey) => {
+  const t = dmThreads[activeThread];
+  if (!isGroupAdmin(t)) return;
+  const norm = normalizeKey(userKey);
+  t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
+  t.members = [...new Set([...(t.members || []), norm])];
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Approved @${norm} to join "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
+window.rejectJoinRequest = (userKey) => {
+  const t = dmThreads[activeThread];
+  if (!isGroupAdmin(t)) return;
+  const norm = normalizeKey(userKey);
+  t.joinRequests = (t.joinRequests || []).filter(u => u !== norm);
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Rejected @${norm}'s join request for "${t.title}".`);
   renderDmList(); renderChat();
 };
 
@@ -840,8 +888,8 @@ document.getElementById("groupForm").onsubmit = (e) => {
   const members = Array.from(new Set([ownerKey, ...initialMembers]));
   const key = "grp_" + Date.now();
   dmThreads[key] = {
-    title, type: "GROUP", privacy, ownerKey, members,
-    subtitle: privacy === "private" ? "Private • Admin adds" : "Public • Open join",
+    title, type: "GROUP", privacy, ownerKey, members, joinRequests: [],
+    subtitle: privacy === "private" ? "Private • Request & approve" : "Public • Open join",
     messages: [{ sender: "System", text: `${privacy === "private" ? "Private" : "Public"} group "${title}" created.`, me: false }]
   };
   activeThread = key;
@@ -855,6 +903,7 @@ document.getElementById("addMemberBtn").onclick = () => {
   if (!isGroupAdmin(t) || t.privacy !== "private") return;
   const member = normalizeKey(addMemberInput.value); if (!member) return;
   t.members = [...new Set([...(t.members || []), member])];
+  t.joinRequests = (t.joinRequests || []).filter(u => u !== member);
   addMemberInput.value = "";
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
   pushNotification(`Added @${member} to "${t.title}".`);
@@ -903,22 +952,46 @@ function renderChat() {
   const actor = currentActorKey();
   const isGroup = t.type === "GROUP";
   const isGroupOwner = isGroupAdmin(t);
-  const isMember = !isGroup || isGroupOwner || (t.members || []).includes(actor);
+  const isMember = isMemberOfThread(t);
+  const pendingReq = (t.joinRequests || []).includes(actor);
 
   document.getElementById("adminAddMemberBox").style.display = (isGroup && t.privacy === "private" && isGroupOwner) ? "flex" : "none";
+  document.getElementById("requestJoinBtn").style.display = (isGroup && t.privacy === "private" && !isMember) ? "inline-flex" : "none";
+  document.getElementById("requestJoinBtn").disabled = pendingReq;
+  document.getElementById("requestJoinBtn").textContent = pendingReq ? "Request Sent" : "Request to Join";
   document.getElementById("deleteGroupBtn").style.display = isGroupOwner ? "inline-flex" : "none";
   document.getElementById("leaveGroupBtn").style.display = (isGroup && !isGroupOwner && isMember) ? "inline-flex" : "none";
   document.getElementById("deleteDmBtn").style.display = (t.type === "DM") ? "inline-flex" : "none";
 
+  const reqBox = document.getElementById("joinRequestsBox");
+  const requests = t.joinRequests || [];
+  if (isGroup && t.privacy === "private" && isGroupOwner && requests.length) {
+    reqBox.style.display = "block";
+    reqBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Join Requests (${requests.length})</div>` +
+      requests.map(u => `
+        <div class="request-row">
+          <span>@${escapeHtml(u)}</span>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-primary" type="button" onclick="approveJoinRequest('${escapeHtml(u)}')">Accept</button>
+            <button class="btn btn-danger" type="button" onclick="rejectJoinRequest('${escapeHtml(u)}')">Reject</button>
+          </div>
+        </div>
+      `).join("");
+  } else {
+    reqBox.style.display = "none";
+    reqBox.innerHTML = "";
+  }
+
   document.getElementById("chatHeader").textContent = `${t.title} (${isGroup ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
   document.getElementById("groupMembersInfo").textContent = isGroup
-    ? `Admin: @${t.ownerKey || "admin"} • Members: ${(t.members || []).length}`
+    ? `Owner: @${t.ownerKey || "owner"} • Members: ${(t.members || []).length}`
     : (t.subtitle || "");
 
-  const allowed = isMemberOfThread(t);
-  document.getElementById("chatForm").style.display = allowed ? "flex" : "none";
-  document.getElementById("chatMessages").innerHTML = !allowed
-    ? `<div class="card" style="text-align:center">Click <strong>Join</strong> on this public group to participate.</div>`
+  document.getElementById("chatForm").style.display = isMember ? "flex" : "none";
+  document.getElementById("chatMessages").innerHTML = !isMember
+    ? `<div class="card" style="text-align:center">${t.privacy === "private"
+        ? (pendingReq ? "Your join request is waiting for the group owner's approval." : "This group is private. Click <strong>Request to Join</strong> to ask the owner.")
+        : "Click <strong>Join</strong> on this public group to participate."}</div>`
     : t.messages.map(m => `
         <div class="msg ${m.me?'me':''}">
           <strong>${escapeHtml(m.sender)}</strong>
