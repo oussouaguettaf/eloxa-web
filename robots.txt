@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://oussouaguettaf.github.io/eloxa-web/sitemap.xml
