@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl" data-theme="dark">
 <head>
@@ -98,6 +97,7 @@
     .msg-file { display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: rgba(0,0,0,.22); color: inherit; text-decoration: none; font-size: 12.5px; }
     .msg-audio { width: 240px; max-width: 100%; margin-top: 6px; display: block; }
     .group-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+    .thread-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 
     .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
@@ -166,9 +166,14 @@
                 <div id="chatHeader" style="font-weight:700">Eloxa AI</div>
                 <div id="groupMembersInfo" style="font-size:12px;color:var(--muted)"></div>
               </div>
-              <div id="adminAddMemberBox" style="display:none;gap:6px;align-items:center">
-                <input id="addMemberInput" placeholder="Add member handle/email..." style="width:190px" />
-                <button class="btn btn-primary" id="addMemberBtn" type="button">+ Add Member</button>
+              <div class="thread-actions">
+                <div id="adminAddMemberBox" style="display:none;gap:6px;align-items:center">
+                  <input id="addMemberInput" placeholder="Add member handle/email..." style="width:170px" />
+                  <button class="btn btn-primary" id="addMemberBtn" type="button">+ Add Member</button>
+                </div>
+                <button class="btn" id="leaveGroupBtn" type="button" style="display:none">Leave Group</button>
+                <button class="btn btn-danger" id="deleteGroupBtn" type="button" style="display:none">Delete Group</button>
+                <button class="btn btn-danger" id="deleteDmBtn" type="button" style="display:none">Delete DM</button>
               </div>
             </div>
             <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
@@ -732,7 +737,7 @@ document.getElementById("shareProfileBtn").onclick = async () => {
   try { await navigator.clipboard.writeText(url); alert("Profile link copied:\n" + url); } catch { prompt("Copy your profile link:", url); }
 };
 
-// Groups (Private admin-only add + Public join) + DM + AI
+// Groups (Private admin-only add + Delete/Leave) + One-sided DM Delete + AI
 function canViewThread(t) {
   if (t.type !== "GROUP" || t.privacy !== "private") return true;
   const actor = currentActorKey();
@@ -776,6 +781,44 @@ window.joinPublicGroup = (key) => {
 };
 
 window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(); };
+
+document.getElementById("deleteGroupBtn").onclick = () => {
+  const t = dmThreads[activeThread];
+  if (!t || t.type !== "GROUP" || t.ownerKey !== currentActorKey()) return;
+  if (!confirm(`Delete group "${t.title}"?`)) return;
+  const title = t.title;
+  delete dmThreads[activeThread];
+  activeThread = "ai";
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Deleted group "${title}".`);
+  renderDmList(); renderChat();
+};
+
+document.getElementById("leaveGroupBtn").onclick = () => {
+  const t = dmThreads[activeThread];
+  const actor = currentActorKey();
+  if (!t || t.type !== "GROUP" || t.ownerKey === actor) return;
+  if (!confirm(`Leave group "${t.title}"?`)) return;
+  t.members = (t.members || []).filter(m => m !== actor);
+  if (t.privacy === "private") {
+    activeThread = "ai";
+  }
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Left group "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
+document.getElementById("deleteDmBtn").onclick = () => {
+  const t = dmThreads[activeThread];
+  if (!t || t.type !== "DM") return;
+  if (!confirm(`Delete direct chat with "${t.title}" for you only?`)) return;
+  const title = t.title;
+  delete dmThreads[activeThread];
+  activeThread = "ai";
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  pushNotification(`Deleted DM with ${title} on your side.`);
+  renderDmList(); renderChat();
+};
 
 document.getElementById("addDmBtn").onclick = () => {
   const raw = newDmInput.value.trim(); if (!raw) return;
@@ -856,12 +899,20 @@ document.getElementById("voiceRecordBtn").onclick = async () => {
 };
 
 function renderChat() {
-  const t = dmThreads[activeThread] || dmThreads.ai;
+  if (!dmThreads[activeThread]) activeThread = "ai";
+  const t = dmThreads[activeThread];
   const actor = currentActorKey();
-  const isAdminOfPrivateGroup = t.type === "GROUP" && t.privacy === "private" && t.ownerKey === actor;
-  document.getElementById("adminAddMemberBox").style.display = isAdminOfPrivateGroup ? "flex" : "none";
-  document.getElementById("chatHeader").textContent = `${t.title} (${t.type === "GROUP" ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
-  document.getElementById("groupMembersInfo").textContent = t.type === "GROUP"
+  const isGroup = t.type === "GROUP";
+  const isGroupOwner = isGroup && t.ownerKey === actor;
+  const isMember = !isGroup || isGroupOwner || (t.members || []).includes(actor);
+
+  document.getElementById("adminAddMemberBox").style.display = (isGroup && t.privacy === "private" && isGroupOwner) ? "flex" : "none";
+  document.getElementById("deleteGroupBtn").style.display = isGroupOwner ? "inline-flex" : "none";
+  document.getElementById("leaveGroupBtn").style.display = (isGroup && !isGroupOwner && isMember) ? "inline-flex" : "none";
+  document.getElementById("deleteDmBtn").style.display = (t.type === "DM") ? "inline-flex" : "none";
+
+  document.getElementById("chatHeader").textContent = `${t.title} (${isGroup ? (t.privacy || "public").toUpperCase() : (t.type || "DM")})`;
+  document.getElementById("groupMembersInfo").textContent = isGroup
     ? `Admin: @${t.ownerKey || "admin"} • Members: ${(t.members || []).length}`
     : (t.subtitle || "");
 
