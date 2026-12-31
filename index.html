@@ -101,6 +101,7 @@
     .requests-box { background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
     .request-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
     .request-row:last-child { border-bottom: 0; }
+    .ai-prompts { display: flex; flex-wrap: wrap; gap: 6px; }
 
     .notif-item { display: flex; justify-content: space-between; gap: 10px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--panel-2); margin-bottom: 8px; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; place-items: center; padding: 16px; z-index: 50; }
@@ -184,6 +185,7 @@
             </div>
             <div id="joinRequestsBox" class="requests-box" style="display:none"></div>
             <div id="groupMembersBox" class="requests-box" style="display:none"></div>
+            <div id="aiPromptsBox" class="ai-prompts" style="display:none"></div>
             <div id="chatMessages" style="flex:1;overflow-y:auto;max-height:360px"></div>
             <div id="chatAttachPreview" style="display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap"></div>
             <form id="chatForm" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -311,6 +313,7 @@
 <script>
 const SUPABASE_URL = "https://hemhlqulqecvjekpiaxj.supabase.co";
 const SUPABASE_KEY = "sb_publishable_F045p3kJ-HHoSUE97kxyug_mM6c36XE";
+const ELOXA_AI_FUNCTION_URL = `${SUPABASE_URL}/functions/v1/eloxa-ai`;
 const ADMIN_EMAILS = ["ouss012109@gmail.com"];
 
 const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
@@ -363,7 +366,7 @@ let socialGraph = JSON.parse(localStorage.getItem("eloxa_social") || JSON.string
 }));
 
 let dmThreads = JSON.parse(localStorage.getItem("eloxa_dm_threads") || JSON.stringify({
-  ai: { title: "Eloxa AI", type: "AI", subtitle: "Electronics & C++ assistant", messages: [{ sender: "Eloxa AI", text: "Ask me about Arduino wiring, ESP32 power, or C++.", me: false }] },
+  ai: { title: "Eloxa AI", type: "AI", subtitle: "Electronics, ESP32 & C++ assistant", messages: [{ sender: "Eloxa AI", text: "Ask me about Arduino wiring, ESP32 brownouts, TCS3200 calibration, or C++ bugs.", me: false }] },
   yacine: { title: "Yacine K.", type: "DM", subtitle: "Direct message", messages: [] },
   sara: { title: "Sara B.", type: "DM", subtitle: "Direct message", messages: [] }
 }));
@@ -844,6 +847,69 @@ function subscribeGroupsRealtime() {
     .subscribe();
 }
 
+function buildLocalAiReply(prompt, attachment) {
+  const q = normalizeKey(prompt);
+  const attNote = attachment ? ` (Attached ${attachment.name})` : "";
+  if (q.includes("brownout") || q.includes("reset") || q.includes("reboot") || q.includes("esp32")) {
+    return `ESP32 brownout checklist${attNote}: add a 100nF ceramic + 100uF electrolytic capacitor near 3.3V, power servos/motors from a separate rail with common GND, and disable Wi-Fi sleep if needed.`;
+  }
+  if (q.includes("tcs3200") || q.includes("color")) {
+    return `TCS3200 tips${attNote}: verify S0/S1 scaling, share common GND with Arduino, keep sensor distance fixed, and calibrate white/black reference readings before thresholding.`;
+  }
+  if (q.includes("servo") || q.includes("pwm") || q.includes("motor")) {
+    return `Servo & motor wiring${attNote}: never drive multiple servos from the Arduino 5V pin; use an external 5V-6V supply, tie grounds together, and use a flyback diode/driver for DC motors.`;
+  }
+  if (q.includes("ir") || q.includes("ldr") || q.includes("sensor")) {
+    return `Sensor debugging${attNote}: print raw analogRead/digitalRead values to Serial Monitor first, check pull-up/pull-down resistors, and debounce pushbuttons/IR edges.`;
+  }
+  return `Eloxa AI notes${attNote}: verify common GND, voltage levels (3.3V vs 5V), and Serial Monitor baud rate. Share your exact error message or code snippet for a targeted fix.`;
+}
+
+async function askEloxaAI(history, attachment) {
+  const lastUser = [...history].reverse().find(m => m.me)?.text || "";
+  try {
+    const res = await fetch(ELOXA_AI_FUNCTION_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "apikey": SUPABASE_KEY,
+        "Authorization": `Bearer ${SUPABASE_KEY}`
+      },
+      body: JSON.stringify({
+        messages: history.slice(-8).map(m => ({ role: m.me ? "user" : "assistant", content: m.text || "" })),
+        attachment: attachment ? { name: attachment.name, isImg: attachment.isImg } : null
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.reply) return String(data.reply);
+    }
+  } catch {}
+  return buildLocalAiReply(lastUser, attachment);
+}
+
+window.sendAiQuickPrompt = async (text) => {
+  const t = dmThreads.ai;
+  if (!t) return;
+  activeThread = "ai";
+  const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
+  t.messages.push({ sender: meName, text, me: true });
+  const thinkingIdx = t.messages.push({ sender: "Eloxa AI", text: "Thinking...", me: false }) - 1;
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  renderDmList(); renderChat();
+  const reply = await askEloxaAI(t.messages.filter((_, i) => i !== thinkingIdx), null);
+  t.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  renderChat();
+};
+
+window.clearAiChat = () => {
+  if (!confirm("Clear Eloxa AI chat history?")) return;
+  dmThreads.ai.messages = [{ sender: "Eloxa AI", text: "Chat cleared. Ask me about Arduino, ESP32, or C++.", me: false }];
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  renderChat();
+};
+
 document.getElementById("groupSearchInput").oninput = (e) => {
   groupSearchQuery = normalizeKey(e.target.value);
   renderDmList();
@@ -1109,6 +1175,20 @@ function renderChat() {
   document.getElementById("leaveGroupBtn").style.display = (isGroup && isMember) ? "inline-flex" : "none";
   document.getElementById("deleteDmBtn").style.display = (t.type === "DM") ? "inline-flex" : "none";
 
+  const aiPromptsBox = document.getElementById("aiPromptsBox");
+  if (activeThread === "ai") {
+    aiPromptsBox.style.display = "flex";
+    aiPromptsBox.innerHTML = `
+      <button class="btn" type="button" onclick="sendAiQuickPrompt('Fix ESP32 brownout during Wi-Fi')">ESP32 Brownout</button>
+      <button class="btn" type="button" onclick="sendAiQuickPrompt('TCS3200 wiring and calibration')">TCS3200 Wiring</button>
+      <button class="btn" type="button" onclick="sendAiQuickPrompt('Servo motor power rail best practices')">Servo + PWM</button>
+      <button class="btn" type="button" onclick="clearAiChat()">Clear AI</button>
+    `;
+  } else {
+    aiPromptsBox.style.display = "none";
+    aiPromptsBox.innerHTML = "";
+  }
+
   const reqBox = document.getElementById("joinRequestsBox");
   const requests = t.joinRequests || [];
   if (isGroup && t.privacy === "private" && isGroupOwner && requests.length) {
@@ -1176,16 +1256,28 @@ document.getElementById("chatForm").onsubmit = async (e) => {
   const t = dmThreads[activeThread];
   if (!isMemberOfThread(t)) return;
   const txt = chatInput.value.trim();
-  if (!txt && !pendingChatAttachment && !pendingVoiceNote) return;
+  const attached = pendingChatAttachment;
+  const voice = pendingVoiceNote;
+  if (!txt && !attached && !voice) return;
   const meName = profileData.name || currentUser?.email?.split("@")[0] || "Ouxa";
-  const msgObj = { sender: meName, text: txt, attachment: pendingChatAttachment, voice: pendingVoiceNote, me: true };
+  const msgObj = { sender: meName, text: txt, attachment: attached, voice, me: true };
   t.messages.push(msgObj);
-  if (activeThread === "ai") dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Check common GND, 3.3V stability, and serial baud rate.", me: false });
   pushNotification(`Message sent in ${t.title}.`);
   clearPendingMedia();
   localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
-  if (t.type === "GROUP") await insertCloudMessage(activeThread, msgObj);
   chatInput.value = "";
+
+  if (activeThread === "ai") {
+    const thinkingIdx = dmThreads.ai.messages.push({ sender: "Eloxa AI", text: "Thinking...", me: false }) - 1;
+    renderChat();
+    const reply = await askEloxaAI(dmThreads.ai.messages.filter((_, i) => i !== thinkingIdx), attached);
+    dmThreads.ai.messages[thinkingIdx] = { sender: "Eloxa AI", text: reply, me: false };
+    localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+    renderChat();
+    return;
+  }
+
+  if (t.type === "GROUP") await insertCloudMessage(activeThread, msgObj);
   renderChat();
 };
 
