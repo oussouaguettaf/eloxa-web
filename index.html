@@ -943,6 +943,23 @@ window.promoteGroupMemberToAdmin = async (memberKey) => {
   renderDmList(); renderChat();
 };
 
+window.removeGroupMember = async (memberKey) => {
+  const t = dmThreads[activeThread];
+  if (!t || t.type !== "GROUP" || !isGroupAdmin(t)) return;
+  const norm = normalizeKey(memberKey);
+  const actor = currentActorKey();
+  const ownerKey = normalizeKey(t.ownerKey);
+  if (!norm || norm === actor || norm === ownerKey) return;
+  if (!confirm(`Remove @${norm} from "${t.title}"?`)) return;
+  t.admins = getGroupAdmins(t).filter(a => a !== norm);
+  t.members = (t.members || []).map(normalizeKey).filter(m => m !== norm);
+  t.joinRequests = (t.joinRequests || []).map(normalizeKey).filter(u => u !== norm);
+  localStorage.setItem("eloxa_dm_threads", JSON.stringify(dmThreads));
+  await upsertCloudGroup(activeThread, t);
+  pushNotification(`Removed @${norm} from "${t.title}".`);
+  renderDmList(); renderChat();
+};
+
 window.selectThread = (key) => { activeThread = key; renderDmList(); renderChat(); };
 
 document.getElementById("deleteGroupBtn").onclick = async () => {
@@ -1081,6 +1098,7 @@ function renderChat() {
   const isMember = isMemberOfThread(t);
   const pendingReq = (t.joinRequests || []).includes(actor);
   const admins = getGroupAdmins(t);
+  const ownerKey = normalizeKey(t.ownerKey);
   const members = Array.from(new Set([...admins, ...(t.members || []).map(normalizeKey)]));
 
   document.getElementById("adminAddMemberBox").style.display = (isGroup && isGroupOwner) ? "flex" : "none";
@@ -1116,10 +1134,14 @@ function renderChat() {
     membersBox.innerHTML = `<div style="font-weight:700;margin-bottom:6px">Members (${members.length})</div>` +
       members.map(m => {
         const isAdm = admins.includes(m);
+        const canRemove = isGroupOwner && m !== actor && m !== ownerKey;
         return `
           <div class="request-row">
-            <span>@${escapeHtml(m)} ${isAdm ? '<span class="badge">Admin</span>' : ''}</span>
-            ${(isGroupOwner && !isAdm) ? `<button class="btn" type="button" onclick="promoteGroupMemberToAdmin('${escapeHtml(m)}')">Make Admin</button>` : ""}
+            <span>@${escapeHtml(m)} ${m === ownerKey ? '<span class="badge">Owner</span>' : (isAdm ? '<span class="badge">Admin</span>' : '')}</span>
+            <div style="display:flex;gap:6px">
+              ${(isGroupOwner && !isAdm) ? `<button class="btn" type="button" onclick="promoteGroupMemberToAdmin('${escapeHtml(m)}')">Make Admin</button>` : ""}
+              ${canRemove ? `<button class="btn btn-danger" type="button" onclick="removeGroupMember('${escapeHtml(m)}')">Remove</button>` : ""}
+            </div>
           </div>
         `;
       }).join("");
